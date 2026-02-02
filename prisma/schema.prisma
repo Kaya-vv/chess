@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// The main improvement plan
+model Plan {
+  id                   String   @id @default(cuid())
+  startDate            DateTime
+  endDate              DateTime
+  targetPuzzleRating   Int      @default(1805)
+  targetClubRanking    Int      @default(12)
+  currentPuzzleRating  Int      @default(1605)
+  currentRapidRating   Int      @default(1200)
+  currentClubRanking   Int      @default(16)
+  totalClubPlayers     Int      @default(50)
+  winsVsHigherRanked   Int      @default(0)
+  otbWins              Int      @default(0)
+  otbDraws             Int      @default(0)
+  otbLosses            Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  weeks                Week[]
+}
+
+// A week in the 12-week plan
+model Week {
+  id             String      @id @default(cuid())
+  weekNumber     Int
+  startDate      DateTime
+  endDate        DateTime
+  themeA         String      // Mon-Wed theme
+  themeB         String      // Thu-Sun theme
+  puzzleStart    Int?        // Puzzle rating at start of week
+  puzzleEnd      Int?        // Puzzle rating at end of week
+  rapidStart     Int?
+  rapidEnd       Int?
+  highlightMoment String?    // "Wins This Week" highlight
+  planId         String
+  plan           Plan        @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayEntries     DayEntry[]
+  rapidGames     RapidGame[]
+  otbGame        OTBGame?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([planId, weekNumber])
+}
+
+// Daily tactics entry
+model DayEntry {
+  id           String   @id @default(cuid())
+  date         DateTime
+  dayOfWeek    String   // Mon, Tue, Wed, etc.
+  theme        String   // The tactic theme for this day
+  puzzlesDone  Int      @default(0)
+  notes        String?
+  completed    Boolean  @default(false)
+  weekId       String
+  week         Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([weekId, date])
+}
+
+// Online rapid game (Wed/Fri/Sun)
+model RapidGame {
+  id           String   @id @default(cuid())
+  date         DateTime
+  result       String   // "win", "loss", "draw"
+  keyTakeaway  String?
+  pgn          String?  // Optional PGN
+  link         String?  // Optional chess.com link
+  analyzed     Boolean  @default(false)
+  weekId       String
+  week         Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// OTB club game (Tuesday)
+model OTBGame {
+  id              String   @id @default(cuid())
+  date            DateTime
+  opponent        String
+  opponentRating  Int?
+  result          String   // "win", "loss", "draw"
+  keyTakeaway     String?
+  wasHigherRanked Boolean  @default(false)
+  reviewed        Boolean  @default(false)
+  reviewNotes     String?
+  weekId          String   @unique
+  week            Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// Review checkpoint (week 4, 8, final)
+model Review {
+  id                   String   @id @default(cuid())
+  reviewType           String   // "week4", "week8", "final"
+  puzzleRatingStart    Int?
+  puzzleRatingCurrent  Int?
+  clubRankingStart     Int?
+  clubRankingCurrent   Int?
+  otbRecord            String?  // e.g., "3-1-2"
+  otbWinRate           Float?
+  winsVsHigherRanked   Int?
+  rapidRatingStart     Int?
+  rapidRatingCurrent   Int?
+  feelingStatus        String?  // "fire_back", "grinding", "not_feeling", "other"
+  feelingOther         String?
+  whatsWorking         String?
+  whatsNotWorking      String?
+  adjustments          String?
+  nextSteps            String?
+  completed            Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@unique([reviewType])
+}
+
+// Key takeaways vault (searchable)
+model Takeaway {
+  id          String   @id @default(cuid())
+  content     String
+  source      String   // "rapid", "otb", "puzzle", "analysis"
+  tags        String?  // comma-separated: "opening,tactic,endgame"
+  opening     String?  // e.g., "Jobava London", "Caro-Kann"
+  mistakeType String?  // e.g., "time pressure", "missed tactic"
+  gameId      String?  // Reference to rapid or OTB game
+  gameType    String?  // "rapid" or "otb"
+  date        DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// User settings
+model Settings {
+  id                    String   @id @default(cuid())
+  dailyTacticsReminder  Boolean  @default(true)
+  rapidGameReminder     Boolean  @default(true)
+  otbReviewReminder     Boolean  @default(true)
+  reminderTime          String   @default("09:00")
+  theme                 String   @default("dark")
+  passcodeEnabled       Boolean  @default(false)
+  passcodeHash          String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+}
