@@ -13,6 +13,12 @@ import {
   ClipboardList,
   Circle,
   PartyPopper,
+  Edit2,
+  Save,
+  X,
+  Zap,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -48,6 +54,7 @@ interface DayEntry {
 interface Plan {
   currentPuzzleRating: number;
   targetPuzzleRating: number;
+  currentRapidRating: number;
   currentClubRanking: number;
   targetClubRanking: number;
   totalClubPlayers: number;
@@ -132,6 +139,22 @@ export default function TodayPage() {
   const [showTiltModal, setShowTiltModal] = useState(false);
   const hasTriggeredCelebration = useRef(false);
 
+  // Edit mode states for ratings
+  const [editingPuzzleRating, setEditingPuzzleRating] = useState(false);
+  const [editingRapidRating, setEditingRapidRating] = useState(false);
+  const [editingClubRank, setEditingClubRank] = useState(false);
+  const [tempPuzzleRating, setTempPuzzleRating] = useState(0);
+  const [tempRapidRating, setTempRapidRating] = useState(0);
+  const [tempClubRank, setTempClubRank] = useState(0);
+  const [updatingRating, setUpdatingRating] = useState(false);
+
+  // Quick-add game states
+  const [addingRapidGame, setAddingRapidGame] = useState(false);
+  const [addingOTBGame, setAddingOTBGame] = useState(false);
+  const [otbOpponent, setOtbOpponent] = useState('');
+  const [otbOpponentRating, setOtbOpponentRating] = useState('');
+  const [otbHigherRanked, setOtbHigherRanked] = useState(false);
+
   const dailyTarget = data?.dailyPuzzleTarget || 15;
 
   const fetchData = async () => {
@@ -210,6 +233,77 @@ export default function TodayPage() {
     }
   };
 
+  const handleUpdateRating = async (field: string, value: number) => {
+    setUpdatingRating(true);
+    try {
+      const res = await fetch('/api/plan', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [field]: value }),
+      });
+
+      if (res.ok) {
+        fetchData();
+        // Reset edit modes
+        setEditingPuzzleRating(false);
+        setEditingRapidRating(false);
+        setEditingClubRank(false);
+      }
+    } catch (error) {
+      console.error('Error updating rating:', error);
+    } finally {
+      setUpdatingRating(false);
+    }
+  };
+
+  const handleQuickAddRapidGame = async (result: string) => {
+    setAddingRapidGame(true);
+    try {
+      const res = await fetch('/api/games/rapid', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ result, analyzed: false }),
+      });
+
+      if (res.ok) {
+        fetchData();
+      }
+    } catch (error) {
+      console.error('Error adding rapid game:', error);
+    } finally {
+      setAddingRapidGame(false);
+    }
+  };
+
+  const handleQuickAddOTBGame = async (result: string) => {
+    if (!otbOpponent.trim()) return;
+    
+    setAddingOTBGame(true);
+    try {
+      const res = await fetch('/api/games/otb', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          result,
+          opponent: otbOpponent,
+          opponentRating: otbOpponentRating ? parseInt(otbOpponentRating) : null,
+          wasHigherRanked: otbHigherRanked,
+        }),
+      });
+
+      if (res.ok) {
+        setOtbOpponent('');
+        setOtbOpponentRating('');
+        setOtbHigherRanked(false);
+        fetchData();
+      }
+    } catch (error) {
+      console.error('Error adding OTB game:', error);
+    } finally {
+      setAddingOTBGame(false);
+    }
+  };
+
   const today = new Date();
   const dayName = format(today, 'EEEE');
   const dateStr = format(today, 'MMMM d, yyyy');
@@ -260,41 +354,229 @@ export default function TodayPage() {
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        {/* Puzzle Rating Card */}
         <Card className="card-hover">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Puzzle className="w-5 h-5 text-primary" />
+            {editingPuzzleRating ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Puzzle className="w-5 h-5 text-primary" />
+                  </div>
+                  <p className="text-2xl font-bold stat-number">
+                    {tempPuzzleRating}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <Button size="sm" variant="outline" onClick={() => setTempPuzzleRating(tempPuzzleRating - 5)}>
+                    <Minus className="w-3 h-3 mr-1" />5
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempPuzzleRating(tempPuzzleRating + 5)}>
+                    <Plus className="w-3 h-3 mr-1" />5
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempPuzzleRating(tempPuzzleRating - 10)}>
+                    <Minus className="w-3 h-3 mr-1" />10
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempPuzzleRating(tempPuzzleRating + 10)}>
+                    <Plus className="w-3 h-3 mr-1" />10
+                  </Button>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleUpdateRating('currentPuzzleRating', tempPuzzleRating)}
+                    disabled={updatingRating}
+                  >
+                    <Save className="w-3 h-3 mr-1" />Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingPuzzleRating(false)}
+                    disabled={updatingRating}
+                  >
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
               </div>
-              <div>
-                <p className="text-2xl font-bold stat-number">
-                  {plan?.currentPuzzleRating || 1605}
-                </p>
-                <p className="text-xs text-muted-foreground">Puzzle Rating</p>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Puzzle className="w-5 h-5 text-primary" />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2"
+                    onClick={() => {
+                      setTempPuzzleRating(plan?.currentPuzzleRating || 1605);
+                      setEditingPuzzleRating(true);
+                    }}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </Button>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold stat-number">
+                    {plan?.currentPuzzleRating || 1605}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Puzzle Rating</p>
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
 
+        {/* Rapid Rating Card */}
         <Card className="card-hover">
           <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-amber-500/10">
-                <Crown className="w-5 h-5 text-amber-500" />
+            {editingRapidRating ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-blue-500/10">
+                    <Zap className="w-5 h-5 text-blue-500" />
+                  </div>
+                  <p className="text-2xl font-bold stat-number">
+                    {tempRapidRating}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <Button size="sm" variant="outline" onClick={() => setTempRapidRating(tempRapidRating - 10)}>
+                    <Minus className="w-3 h-3 mr-1" />10
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempRapidRating(tempRapidRating + 10)}>
+                    <Plus className="w-3 h-3 mr-1" />10
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempRapidRating(tempRapidRating - 25)}>
+                    <Minus className="w-3 h-3 mr-1" />25
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempRapidRating(tempRapidRating + 25)}>
+                    <Plus className="w-3 h-3 mr-1" />25
+                  </Button>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleUpdateRating('currentRapidRating', tempRapidRating)}
+                    disabled={updatingRating}
+                  >
+                    <Save className="w-3 h-3 mr-1" />Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingRapidRating(false)}
+                    disabled={updatingRating}
+                  >
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
               </div>
-              <div>
-                <p className="text-2xl font-bold stat-number">
-                  #{plan?.currentClubRanking || 16}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Club Rank / {plan?.totalClubPlayers || 50}
-                </p>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-blue-500/10">
+                    <Zap className="w-5 h-5 text-blue-500" />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2"
+                    onClick={() => {
+                      setTempRapidRating(plan?.currentRapidRating || 1200);
+                      setEditingRapidRating(true);
+                    }}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </Button>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold stat-number">
+                    {plan?.currentRapidRating || 1200}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Rapid Rating</p>
+                </div>
               </div>
-            </div>
+            )}
           </CardContent>
         </Card>
 
+        {/* Club Rank Card */}
+        <Card className="card-hover">
+          <CardContent className="p-4">
+            {editingClubRank ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-amber-500/10">
+                    <Crown className="w-5 h-5 text-amber-500" />
+                  </div>
+                  <p className="text-2xl font-bold stat-number">
+                    #{tempClubRank}
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <Button size="sm" variant="outline" onClick={() => setTempClubRank(Math.max(1, tempClubRank - 1))}>
+                    <Minus className="w-3 h-3 mr-1" />1
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setTempClubRank(tempClubRank + 1)}>
+                    <Plus className="w-3 h-3 mr-1" />1
+                  </Button>
+                </div>
+                <div className="flex gap-1">
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleUpdateRating('currentClubRanking', tempClubRank)}
+                    disabled={updatingRating}
+                  >
+                    <Save className="w-3 h-3 mr-1" />Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingClubRank(false)}
+                    disabled={updatingRating}
+                  >
+                    <X className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="p-2 rounded-lg bg-amber-500/10">
+                    <Crown className="w-5 h-5 text-amber-500" />
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2"
+                    onClick={() => {
+                      setTempClubRank(plan?.currentClubRanking || 16);
+                      setEditingClubRank(true);
+                    }}
+                  >
+                    <Edit2 className="w-3 h-3" />
+                  </Button>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold stat-number">
+                    #{plan?.currentClubRanking || 16}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Club Rank / {plan?.totalClubPlayers || 50}
+                  </p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Wins vs Higher Ranked */}
         <Card className="card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -311,11 +593,12 @@ export default function TodayPage() {
           </CardContent>
         </Card>
 
+        {/* OTB Record */}
         <Card className="card-hover">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-blue-500/10">
-                <Swords className="w-5 h-5 text-blue-500" />
+              <div className="p-2 rounded-lg bg-purple-500/10">
+                <Swords className="w-5 h-5 text-purple-500" />
               </div>
               <div>
                 <p className="text-2xl font-bold stat-number">
@@ -553,6 +836,113 @@ export default function TodayPage() {
           </Card>
         )}
       </div>
+
+      {/* Quick-Add Game Sections */}
+      {isRapidDay && !todayRapidGame && (
+        <Card className="border-blue-500/30 bg-blue-500/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Clock className="w-5 h-5 text-blue-500" />
+              Quick-Add Rapid Game
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground mb-3">
+              Log today's rapid game result:
+            </p>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => handleQuickAddRapidGame('win')}
+                disabled={addingRapidGame}
+              >
+                {addingRapidGame ? 'Adding...' : 'Win'}
+              </Button>
+              <Button
+                className="flex-1 bg-gray-600 hover:bg-gray-700"
+                onClick={() => handleQuickAddRapidGame('draw')}
+                disabled={addingRapidGame}
+              >
+                {addingRapidGame ? 'Adding...' : 'Draw'}
+              </Button>
+              <Button
+                className="flex-1 bg-red-600 hover:bg-red-700"
+                onClick={() => handleQuickAddRapidGame('loss')}
+                disabled={addingRapidGame}
+              >
+                {addingRapidGame ? 'Adding...' : 'Loss'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {isOTBDay && !todayOTBGame && (
+        <Card className="border-amber-500/30 bg-amber-500/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Crown className="w-5 h-5 text-amber-500" />
+              Quick-Add OTB Game
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="space-y-2">
+              <label className="text-sm font-medium">Opponent Name</label>
+              <Input
+                placeholder="John Doe"
+                value={otbOpponent}
+                onChange={(e) => setOtbOpponent(e.target.value)}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Rating (optional)</label>
+                <Input
+                  type="number"
+                  placeholder="1800"
+                  value={otbOpponentRating}
+                  onChange={(e) => setOtbOpponentRating(e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Higher Ranked?</label>
+                <div className="flex items-center h-10">
+                  <input
+                    type="checkbox"
+                    checked={otbHigherRanked}
+                    onChange={(e) => setOtbHigherRanked(e.target.checked)}
+                    className="w-4 h-4"
+                  />
+                  <span className="ml-2 text-sm text-muted-foreground">Yes</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                onClick={() => handleQuickAddOTBGame('win')}
+                disabled={addingOTBGame || !otbOpponent.trim()}
+              >
+                {addingOTBGame ? 'Adding...' : 'Win'}
+              </Button>
+              <Button
+                className="flex-1 bg-gray-600 hover:bg-gray-700"
+                onClick={() => handleQuickAddOTBGame('draw')}
+                disabled={addingOTBGame || !otbOpponent.trim()}
+              >
+                {addingOTBGame ? 'Adding...' : 'Draw'}
+              </Button>
+              <Button
+                className="flex-1 bg-red-600 hover:bg-red-700"
+                onClick={() => handleQuickAddOTBGame('loss')}
+                disabled={addingOTBGame || !otbOpponent.trim()}
+              >
+                {addingOTBGame ? 'Adding...' : 'Loss'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tilt Guard Modal */}
       <Dialog open={showTiltModal} onOpenChange={setShowTiltModal}>

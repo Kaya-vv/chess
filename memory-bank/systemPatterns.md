@@ -1,0 +1,152 @@
+# System Patterns
+
+## Architecture Approach
+
+**Pattern**: Server-side rendering with client-side interactivity  
+**Data Flow**: Client → API Routes → Prisma → SQLite  
+**State Management**: React hooks (useState, useEffect) - no external state library  
+
+## Core Concepts
+
+### 1. Time-Based Structure
+
+The app is built around a **12-week improvement plan** with:
+- **Weeks**: 1-12, each with two tactical themes (Mon-Wed, Thu-Sun)
+- **Days**: Daily puzzle targets that vary by weekday
+- **Games**: Rapid games (Wed/Fri/Sun), OTB games (Tuesday)
+- **Reviews**: Week 4, 8, and Final checkpoints
+
+### 2. Database Design
+
+**Hierarchy**: `Plan` → `Week[]` → `DayEntry[]`, `RapidGame[]`, `OTBGame`
+
+**Key Models**:
+- `Plan` - Single improvement plan with goals and current stats
+- `Week` - 7-day period with tactical themes
+- `DayEntry` - Daily puzzle completion record
+- `RapidGame` - Online rapid games (Wed/Fri/Sun)
+- `OTBGame` - Over-the-board club games (Tuesday, one per week)
+- `Review` - Milestone review checkpoints
+- `Takeaway` - Searchable insights vault
+- `Settings` - User preferences
+
+**Relationships**:
+- One Plan has many Weeks
+- One Week has 7 DayEntries, multiple RapidGames, one OTBGame
+- Reviews and Takeaways are standalone
+
+### 3. API Route Patterns
+
+**Structure**: `/api/[resource]/route.ts` for collections, `/api/[resource]/[id]/route.ts` for items
+
+**Common endpoints**:
+- `GET /api/today` - Aggregated today's data
+- `GET /api/stats` - Dashboard statistics
+- `GET /api/plan` - Full plan with weeks
+- `PATCH /api/plan` - Update plan stats
+- `POST /api/games/rapid` - Add rapid game
+- `POST /api/games/otb` - Add/update OTB game
+- `PATCH /api/days/[id]` - Update day entry
+
+**Pattern**: All mutations return updated data, trigger auto-refresh in UI
+
+### 4. UI Component Patterns
+
+**Cards**: Primary UI building block
+```tsx
+<Card className="card-hover">
+  <CardHeader>
+    <CardTitle>Title</CardTitle>
+  </CardHeader>
+  <CardContent>
+    {/* Content */}
+  </CardContent>
+</Card>
+```
+
+**Edit Mode Pattern**:
+```tsx
+{editing ? (
+  <EditMode 
+    value={temp} 
+    onChange={setTemp}
+    onSave={handleSave}
+    onCancel={cancelEdit}
+  />
+) : (
+  <DisplayMode 
+    value={current}
+    onEdit={enterEdit}
+  />
+)}
+```
+
+**Conditional Day Content**: Different UI based on day of week
+- Tuesday: OTB game logging
+- Wednesday: Rapid game + OTB review
+- Friday/Sunday: Rapid game only
+- All days: Daily puzzles
+
+### 5. Styling System
+
+**Theme**: Dark mode with semantic color variables  
+**Component Variants**: 
+- `card-hover` - Hover effect on cards
+- `result-win/loss/draw` - Game result badges
+- `heatmap-0` through `heatmap-5` - Activity intensity
+
+**Color Coding**:
+- Primary (Green): Puzzles, success states
+- Blue: Rapid games, timed activities
+- Amber: Club/OTB activities, rankings
+- Emerald: Achievements, wins
+- Purple: Reviews, analysis
+- Red: Losses, warnings
+
+### 6. Data Fetching Pattern
+
+```tsx
+const [data, setData] = useState<Type | null>(null);
+const [loading, setLoading] = useState(true);
+
+const fetchData = async () => {
+  try {
+    const res = await fetch('/api/endpoint');
+    const json = await res.json();
+    setData(json);
+  } catch (error) {
+    console.error('Error:', error);
+  } finally {
+    setLoading(false);
+  }
+};
+
+useEffect(() => {
+  fetchData();
+}, []);
+```
+
+**Refresh Pattern**: After mutations, call `fetchData()` to refresh UI
+
+### 7. Special Features
+
+**Tilt Guard**: Shows warning modal after 2+ consecutive losses  
+**Streak Tracking**: Counts consecutive days completing puzzles  
+**Auto-Celebration**: Confetti when reaching daily puzzle target  
+**Smart Stats**: Backend auto-updates OTB record, wins vs higher ranked  
+
+### 8. Validation Rules
+
+- OTB games: One per week maximum (enforced by unique constraint)
+- Rapid games: Multiple per day allowed
+- Puzzles: Can exceed daily target
+- Club rank: Minimum value of 1
+- Dates: Automatically set to today if not provided
+
+## Design Philosophy
+
+1. **Friction-free logging** - Minimal clicks to record progress
+2. **Immediate feedback** - Visual updates, confetti, badges
+3. **Context-aware UI** - Show only relevant actions for each day
+4. **Data integrity** - Backend handles complex stat calculations
+5. **Encouraging UX** - Positive reinforcement over criticism
