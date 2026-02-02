@@ -35,6 +35,15 @@ import {
 import { cn } from '@/lib/utils';
 import confetti from 'canvas-confetti';
 
+const GAME_OUTCOME_REASONS = [
+  { value: 'tactics', label: 'Tactics (missed tactic or got outplayed)' },
+  { value: 'time', label: 'Time trouble' },
+  { value: 'opening', label: 'Opening preparation' },
+  { value: 'endgame', label: 'Endgame technique' },
+  { value: 'opponent_blunder', label: 'Opponent blundered' },
+  { value: 'good_play', label: 'Good positional play' },
+];
+
 interface RapidGame {
   id: string;
   date: string;
@@ -43,6 +52,9 @@ interface RapidGame {
   pgn: string | null;
   link: string | null;
   analyzed: boolean;
+  criticalMoment: string | null;
+  lossReason: string | null;
+  reflection: string | null;
   week: {
     weekNumber: number;
   };
@@ -58,6 +70,9 @@ interface OTBGame {
   wasHigherRanked: boolean;
   reviewed: boolean;
   reviewNotes: string | null;
+  criticalMoment: string | null;
+  lossReason: string | null;
+  reflection: string | null;
   week: {
     weekNumber: number;
   };
@@ -76,6 +91,9 @@ export default function GamesPage() {
   const [rapidTakeaway, setRapidTakeaway] = useState('');
   const [rapidLink, setRapidLink] = useState('');
   const [rapidPgn, setRapidPgn] = useState('');
+  const [rapidCriticalMoment, setRapidCriticalMoment] = useState('');
+  const [rapidLossReason, setRapidLossReason] = useState('');
+  const [rapidReflection, setRapidReflection] = useState('');
 
   // OTB game form state
   const [otbOpponent, setOTBOpponent] = useState('');
@@ -83,6 +101,9 @@ export default function GamesPage() {
   const [otbResult, setOTBResult] = useState<string>('');
   const [otbTakeaway, setOTBTakeaway] = useState('');
   const [otbHigherRanked, setOTBHigherRanked] = useState(false);
+  const [otbCriticalMoment, setOTBCriticalMoment] = useState('');
+  const [otbLossReason, setOTBLossReason] = useState('');
+  const [otbReflection, setOTBReflection] = useState('');
 
   const fetchGames = async () => {
     try {
@@ -108,7 +129,7 @@ export default function GamesPage() {
   }, []);
 
   const handleAddRapidGame = async () => {
-    if (!rapidResult) return;
+    if (!rapidResult || !rapidReflection.trim()) return;
 
     try {
       const res = await fetch('/api/games/rapid', {
@@ -119,6 +140,9 @@ export default function GamesPage() {
           keyTakeaway: rapidTakeaway || null,
           link: rapidLink || null,
           pgn: rapidPgn || null,
+          criticalMoment: rapidCriticalMoment || null,
+          lossReason: rapidLossReason || null,
+          reflection: rapidReflection,
         }),
       });
 
@@ -140,7 +164,7 @@ export default function GamesPage() {
   };
 
   const handleAddOTBGame = async () => {
-    if (!otbOpponent || !otbResult) return;
+    if (!otbOpponent || !otbResult || !otbReflection.trim()) return;
 
     try {
       const res = await fetch('/api/games/otb', {
@@ -152,6 +176,9 @@ export default function GamesPage() {
           result: otbResult,
           keyTakeaway: otbTakeaway || null,
           wasHigherRanked: otbHigherRanked,
+          criticalMoment: otbCriticalMoment || null,
+          lossReason: otbLossReason || null,
+          reflection: otbReflection,
         }),
       });
 
@@ -185,6 +212,9 @@ export default function GamesPage() {
     setRapidTakeaway('');
     setRapidLink('');
     setRapidPgn('');
+    setRapidCriticalMoment('');
+    setRapidLossReason('');
+    setRapidReflection('');
   };
 
   const resetOTBForm = () => {
@@ -193,6 +223,9 @@ export default function GamesPage() {
     setOTBResult('');
     setOTBTakeaway('');
     setOTBHigherRanked(false);
+    setOTBCriticalMoment('');
+    setOTBLossReason('');
+    setOTBReflection('');
   };
 
   const filteredOTBGames = filterHigherRanked
@@ -290,13 +323,13 @@ export default function GamesPage() {
                   Add Rapid Game
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Log Rapid Game</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
                   <div className="space-y-2">
-                    <Label>Result</Label>
+                    <Label>Result *</Label>
                     <Select value={rapidResult} onValueChange={setRapidResult}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select result" />
@@ -308,14 +341,55 @@ export default function GamesPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Key Takeaway</Label>
-                    <Textarea
-                      placeholder="What did you learn from this game?"
-                      value={rapidTakeaway}
-                      onChange={(e) => setRapidTakeaway(e.target.value)}
-                    />
+
+                  {/* Post-Game Reflection Section */}
+                  <div className="p-4 rounded-lg bg-secondary/30 border border-border/50 space-y-4">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      Post-Game Reflection (Required)
+                    </p>
+
+                    <div className="space-y-2">
+                      <Label>Critical Moment</Label>
+                      <Input
+                        placeholder="e.g., Move 23 - missed the knight fork"
+                        value={rapidCriticalMoment}
+                        onChange={(e) => setRapidCriticalMoment(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        What was the turning point of the game?
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Why did you {rapidResult || 'win/lose'}?</Label>
+                      <Select value={rapidLossReason} onValueChange={setRapidLossReason}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select primary reason" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GAME_OUTCOME_REASONS.map((reason) => (
+                            <SelectItem key={reason.value} value={reason.value}>
+                              {reason.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>What's the lesson? *</Label>
+                      <Textarea
+                        placeholder="One concrete thing to remember from this game..."
+                        value={rapidReflection}
+                        onChange={(e) => setRapidReflection(e.target.value)}
+                        className="min-h-[80px]"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        This forces deeper analysis - you can't save without it!
+                      </p>
+                    </div>
                   </div>
+
                   <div className="space-y-2">
                     <Label>Chess.com Link (optional)</Label>
                     <Input
@@ -327,7 +401,7 @@ export default function GamesPage() {
                   <Button
                     onClick={handleAddRapidGame}
                     className="w-full"
-                    disabled={!rapidResult}
+                    disabled={!rapidResult || !rapidReflection.trim()}
                   >
                     Save Game
                   </Button>
@@ -418,13 +492,13 @@ export default function GamesPage() {
                   Add OTB Game
                 </Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>Log OTB Club Game</DialogTitle>
                 </DialogHeader>
                 <div className="space-y-4 pt-4">
                   <div className="space-y-2">
-                    <Label>Opponent Name</Label>
+                    <Label>Opponent Name *</Label>
                     <Input
                       placeholder="Enter opponent name"
                       value={otbOpponent}
@@ -441,7 +515,7 @@ export default function GamesPage() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label>Result</Label>
+                    <Label>Result *</Label>
                     <Select value={otbResult} onValueChange={setOTBResult}>
                       <SelectTrigger>
                         <SelectValue placeholder="Select result" />
@@ -465,18 +539,59 @@ export default function GamesPage() {
                       Higher-ranked opponent (ranked above #16)
                     </Label>
                   </div>
-                  <div className="space-y-2">
-                    <Label>Key Takeaway</Label>
-                    <Textarea
-                      placeholder="What did you learn from this game?"
-                      value={otbTakeaway}
-                      onChange={(e) => setOTBTakeaway(e.target.value)}
-                    />
+
+                  {/* Post-Game Reflection Section */}
+                  <div className="p-4 rounded-lg bg-secondary/30 border border-border/50 space-y-4">
+                    <p className="text-sm font-medium text-muted-foreground">
+                      Post-Game Reflection (Required)
+                    </p>
+
+                    <div className="space-y-2">
+                      <Label>Critical Moment</Label>
+                      <Input
+                        placeholder="e.g., Move 31 - the endgame was drawn but I pushed too hard"
+                        value={otbCriticalMoment}
+                        onChange={(e) => setOTBCriticalMoment(e.target.value)}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        What was the turning point of the game?
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Why did you {otbResult || 'win/lose'}?</Label>
+                      <Select value={otbLossReason} onValueChange={setOTBLossReason}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select primary reason" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GAME_OUTCOME_REASONS.map((reason) => (
+                            <SelectItem key={reason.value} value={reason.value}>
+                              {reason.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>What's the lesson? *</Label>
+                      <Textarea
+                        placeholder="One concrete thing to remember from this game..."
+                        value={otbReflection}
+                        onChange={(e) => setOTBReflection(e.target.value)}
+                        className="min-h-[80px]"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        This forces deeper analysis - you can't save without it!
+                      </p>
+                    </div>
                   </div>
+
                   <Button
                     onClick={handleAddOTBGame}
                     className="w-full"
-                    disabled={!otbOpponent || !otbResult}
+                    disabled={!otbOpponent || !otbResult || !otbReflection.trim()}
                   >
                     Save Game
                   </Button>

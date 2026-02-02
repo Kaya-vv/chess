@@ -2,15 +2,15 @@
 
 ## Stack
 
-**Framework**: Next.js 14+ (App Router)  
-**Language**: TypeScript  
-**Database**: SQLite with Prisma ORM  
-**UI Library**: React 18+  
-**Styling**: Tailwind CSS  
-**Components**: shadcn/ui  
-**Icons**: lucide-react  
-**Utilities**: date-fns, canvas-confetti  
-**Charts**: recharts  
+**Framework**: Next.js 14+ (App Router)
+**Language**: TypeScript
+**Database**: SQLite with Prisma ORM
+**UI Library**: React 18+
+**Styling**: Tailwind CSS
+**Components**: shadcn/ui
+**Icons**: lucide-react
+**Utilities**: date-fns, canvas-confetti
+**Charts**: recharts
 
 ## Versions
 
@@ -25,11 +25,17 @@
 ```
 chess-tracker/
 ├── prisma/
-│   ├── schema.prisma          # Database models
+│   ├── schema.prisma          # Database models (8 models)
 │   └── seed.ts                # Database seeding
 ├── src/
 │   ├── app/
 │   │   ├── api/               # API routes
+│   │   │   ├── days/          # Day entry endpoints
+│   │   │   ├── games/         # Rapid & OTB game endpoints
+│   │   │   ├── plan/          # Plan endpoints
+│   │   │   ├── stats/         # Dashboard stats
+│   │   │   ├── streaks/       # Dead streaks API ⭐ NEW
+│   │   │   └── today/         # Today's aggregated data
 │   │   ├── page.tsx           # Home (redirects)
 │   │   ├── today/             # Main daily view
 │   │   ├── dashboard/         # Stats overview
@@ -38,16 +44,33 @@ chess-tracker/
 │   │   ├── reviews/           # Review checkpoints
 │   │   └── settings/          # User settings
 │   ├── components/
-│   │   ├── ui/                # shadcn components
-│   │   └── features/          # Custom components
+│   │   ├── ui/                # shadcn components (13)
+│   │   ├── StreakBadge.tsx    # Progressive badges ⭐ NEW
+│   │   └── StreakGraveyard.tsx # Dead streak display ⭐ NEW
 │   ├── lib/
 │   │   ├── db.ts              # Prisma client
 │   │   └── utils.ts           # cn() helper
-│   └── types/                 # TypeScript types
+│   └── data/
+│       └── plan-data.ts       # Plan constants
 ├── public/                    # Static assets
 ├── CLAUDE.md                  # Development rules
 ├── PLAN.md                    # Development roadmap
 └── memory-bank/               # Project context
+```
+
+## Database Models
+
+```prisma
+// Core models
+Plan         # Single improvement plan with goals
+Week         # 7-day period with themes
+DayEntry     # Daily puzzle completion
+RapidGame    # Online rapid games (with reflection fields)
+OTBGame      # OTB club games (with reflection fields)
+Review       # Milestone checkpoints
+Takeaway     # Searchable insights
+Settings     # User preferences
+DeadStreak   # Broken streak records ⭐ NEW
 ```
 
 ## Key Dependencies
@@ -70,6 +93,18 @@ chess-tracker/
 - `clsx`, `tailwind-merge` - Class utilities
 - `zod` - Schema validation
 
+## Custom Components ⭐ NEW
+
+**StreakBadge** (`src/components/StreakBadge.tsx`):
+- Props: `streak: number`, `showWarning?: boolean`
+- Exports: `StreakBadge`, `StreakMilestone`
+- Features: Bronze/Silver/Gold badges, pulse animation on warning
+
+**StreakGraveyard** (`src/components/StreakGraveyard.tsx`):
+- Self-contained component that fetches from `/api/streaks`
+- Props: `className?: string`
+- Features: Tombstone cards, solemn gray styling
+
 ## Environment Variables
 
 ```env
@@ -80,6 +115,37 @@ DATABASE_URL="file:./dev.db"
 
 - `npm run dev` - Start dev server (port 3000)
 - `npm run build` - Build for production
+- `npm run ctx` - Show project context
 - `npx prisma studio` - Open database GUI
 - `npx prisma db push` - Sync schema changes
+- `npx prisma generate` - Regenerate Prisma client
 - `npx prisma db seed` - Seed database
+
+## API Endpoints
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/today` | GET | Today's data (entry, plan, streak, games) |
+| `/api/stats` | GET | Dashboard statistics |
+| `/api/plan` | GET | Full plan with weeks |
+| `/api/plan` | PATCH | Update plan stats |
+| `/api/days/[id]` | PATCH | Update day entry |
+| `/api/games/rapid` | GET | List rapid games |
+| `/api/games/rapid` | POST | Add rapid game (with reflection) |
+| `/api/games/otb` | GET | List OTB games |
+| `/api/games/otb` | POST | Add/update OTB game (with reflection) |
+| `/api/streaks` | GET | Get all dead streaks ⭐ NEW |
+| `/api/streaks` | POST | Record a dead streak ⭐ NEW |
+
+## Game Reflection Fields ⭐ NEW
+
+Both `RapidGame` and `OTBGame` include:
+- `criticalMoment: String?` - Key turning point
+- `lossReason: String?` - Category (tactics, time, opening, endgame, opponent_blunder, good_play)
+- `reflection: String?` - Required lesson learned
+
+## Known Issues
+
+- Prisma generate may fail on Windows if dev server is running (file lock)
+- Solution: Stop dev server → `npx prisma generate` → restart
+- Pre-existing TS error in dashboard.tsx Tooltip formatter (recharts types)

@@ -4,67 +4,94 @@
 
 ## Current State
 
-✅ **Just Completed**: Interactive rating controls and quick-add game features
+✅ **Just Completed**: Streak Consequence System & Post-Game Reflection
 
 **What Changed**:
-- Added editable puzzle rating, rapid rating, and club rank cards with increment buttons
-- Added rapid rating display to Today's tab (was previously only on Dashboard)
-- Implemented quick-add buttons for rapid games (Win/Draw/Loss)
-- Implemented quick-add form for OTB games (opponent, rating, higher-ranked checkbox)
-- All changes auto-refresh Today's data and update checklists
+
+### Feature 1: Streak Consequence System
+- Added `DeadStreak` model to track broken streaks (length, dates, reason)
+- Created `StreakBadge` component with progressive badges (Bronze 7+, Silver 14+, Gold 30+)
+- Created `StreakGraveyard` component showing dead streaks as tombstones
+- Added "Last chance to keep your streak" warning after 8 PM if day incomplete
+- Added milestone display ("X days to Silver badge")
+- Integrated graveyard into Dashboard page
+
+### Feature 2: Forced Post-Game Reflection
+- Added reflection fields to `RapidGame` and `OTBGame` models:
+  - `criticalMoment` - Where the game turned
+  - `lossReason` - Dropdown (tactics, time, opening, endgame, opponent_blunder, good_play)
+  - `reflection` - Required lesson learned
+- Updated game modals to require reflection before saving
+- Styled reflection section with highlighted "Post-Game Reflection" box
+
+**Files Created**:
+- `src/components/StreakBadge.tsx` - Progressive badge component
+- `src/components/StreakGraveyard.tsx` - Tombstone display component
+- `src/app/api/streaks/route.ts` - Dead streaks API
 
 **Files Modified**:
-- `src/app/today/page.tsx` - Main implementation (~350 lines added/modified)
+- `prisma/schema.prisma` - Added DeadStreak model, reflection fields
+- `src/app/today/page.tsx` - Updated streak display with badges
+- `src/app/dashboard/page.tsx` - Added Streak Graveyard section
+- `src/app/games/page.tsx` - Added reflection fields to both modals
 
 ## What's Working Now
 
-**Today's Tab Features**:
-1. ✅ Daily puzzle tracking with progress bar
-2. ✅ Editable puzzle rating (±5/±10 buttons)
-3. ✅ Editable rapid rating (±10/±25 buttons) - NEW
-4. ✅ Editable club rank (±1 buttons)
-5. ✅ Quick-add rapid games (appears Wed/Fri/Sun)
-6. ✅ Quick-add OTB games (appears Tuesday)
-7. ✅ Streak tracking
-8. ✅ Day-specific checklists
-9. ✅ Tilt warning system
-10. ✅ Notes field for reflections
+**Streak System**:
+1. ✅ Progressive badge display (Bronze/Silver/Gold)
+2. ✅ Streak risk warning (after 8 PM, day incomplete)
+3. ✅ Milestone progress ("X days to next badge")
+4. ✅ Dead streak tracking API
+5. ✅ Streak Graveyard on Dashboard
 
-**Other Pages**:
-- Dashboard: Stats, charts, heatmap, weekly summary
-- Week view: Week-by-week breakdown
-- Games: Rapid and OTB game management
-- Reviews: Checkpoint system
-- Settings: Export data, reminders, theme
+**Post-Game Reflection**:
+1. ✅ Critical moment input field
+2. ✅ Loss/win reason dropdown (6 options)
+3. ✅ Required reflection textarea
+4. ✅ Can't save game without reflection
+5. ✅ Works for both Rapid and OTB games
+
+**Previous Features** (still working):
+- Daily puzzle tracking with progress bar
+- Editable ratings (puzzle, rapid, club rank)
+- Quick-add games on Today page
+- Streak display, day checklists, tilt warning
+- Dashboard stats, charts, heatmap
+- Week view, Games page, Reviews, Settings
 
 ## Known Issues
 
-None currently reported.
+- Prisma generate may fail if dev server is running (Windows file lock)
+- Solution: Stop dev server, run `npx prisma generate`, restart
 
 ## Next Likely Tasks
 
-Based on backlog priority:
-1. Success toast notifications (would improve UX feedback)
-2. Takeaways vault UI (schema exists, no interface)
-3. Review checkpoints UI (schema exists, minimal interface)
-4. Import JSON backup (export works, import disabled)
+Based on original plan (Features 3-4 saved for future):
+1. **Weekly Motivation Renewal** - Monday recommitment ritual
+2. **Micro-Progress Visibility** - Mistake rate trends, theme mastery
+3. Success toast notifications
+4. Takeaways vault UI (spaced repetition)
 
 ## Development Notes
 
-**Pattern Established**: The editable card pattern works well:
-- Click edit icon → Show increment buttons → Save/Cancel
-- Could be reused for other editable stats
+**New Patterns Established**:
+- Progressive badge system with milestone tracking
+- Streak risk detection based on time of day
+- Required reflection before game save (forces deeper analysis)
+- Graveyard/tombstone UI for consequence visualization
 
-**API Ready**: Most endpoints exist and work correctly
-- May need new endpoints for Takeaways vault
-- Review endpoints might need expansion
+**Database Changes**:
+- DeadStreak model added for tracking broken streaks
+- RapidGame/OTBGame models extended with reflection fields
 
-**Mobile Responsive**: All new features work on mobile (tested with responsive grid)
+**API Ready**:
+- `/api/streaks` - GET all dead streaks, POST new dead streak
+- Existing game APIs accept new reflection fields
 
 ## Context for Next Session
 
 If continuing development:
-1. Check `PLAN.md` for backlog items
-2. Review `systemPatterns.md` for established patterns
-3. Follow `CLAUDE.md` rules for code style
-4. Update this file when starting new work
+1. Dead streaks need to be auto-created when streak breaks (currently manual)
+2. Consider adding automatic streak death detection in `/api/today`
+3. Weekly Motivation Renewal is next priority feature
+4. Review `PLAN.md` for full feature backlog

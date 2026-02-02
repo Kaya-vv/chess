@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { format } from 'date-fns';
+import { format, isAfter, setHours, setMinutes } from 'date-fns';
 import {
-  Flame,
   Puzzle,
   CheckCircle2,
   Clock,
@@ -35,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import confetti from 'canvas-confetti';
+import { StreakBadge, StreakMilestone } from '@/components/StreakBadge';
 
 interface DayEntry {
   id: string;
@@ -333,6 +333,17 @@ export default function TodayPage() {
     (!isOTBDay || !!todayOTBGame) &&
     (!isReviewDay || todayOTBGame?.reviewed);
 
+  // Check if streak is at risk (after 8 PM and day not complete)
+  const currentHour = today.getHours();
+  const isLateInDay = currentHour >= 20; // 8 PM or later
+  const streakAtRisk = Boolean(
+    isLateInDay &&
+    streak !== undefined &&
+    streak > 0 &&
+    dayEntry &&
+    !dayEntry.completed
+  );
+
   return (
     <div className="space-y-6 animate-slide-up">
       {/* Header */}
@@ -344,11 +355,9 @@ export default function TodayPage() {
 
         {/* Streak Badge */}
         {streak !== undefined && streak > 0 && (
-          <div className="flex items-center gap-2 px-4 py-2 rounded-full bg-orange-500/10 border border-orange-500/20">
-            <Flame className="w-5 h-5 text-orange-500" />
-            <span className="font-bold text-orange-500 stat-number">
-              {streak} day streak
-            </span>
+          <div className="flex flex-col items-end gap-1">
+            <StreakBadge streak={streak} showWarning={streakAtRisk} />
+            <StreakMilestone streak={streak} />
           </div>
         )}
       </div>

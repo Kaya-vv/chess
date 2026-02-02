@@ -70,17 +70,20 @@ model DayEntry {
 
 // Online rapid game (Wed/Fri/Sun)
 model RapidGame {
-  id           String   @id @default(cuid())
-  date         DateTime
-  result       String   // "win", "loss", "draw"
-  keyTakeaway  String?
-  pgn          String?  // Optional PGN
-  link         String?  // Optional chess.com link
-  analyzed     Boolean  @default(false)
-  weekId       String
-  week         Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id              String   @id @default(cuid())
+  date            DateTime
+  result          String   // "win", "loss", "draw"
+  keyTakeaway     String?
+  pgn             String?  // Optional PGN
+  link            String?  // Optional chess.com link
+  analyzed        Boolean  @default(false)
+  criticalMoment  String?  // "Move 23" or description of key moment
+  lossReason      String?  // "tactics", "time", "opening", "endgame", "opponent_blunder", "good_play"
+  reflection      String?  // The actual learning/lesson from this game
+  weekId          String
+  week            Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 }
 
 // OTB club game (Tuesday)
@@ -94,6 +97,9 @@ model OTBGame {
   wasHigherRanked Boolean  @default(false)
   reviewed        Boolean  @default(false)
   reviewNotes     String?
+  criticalMoment  String?  // "Move 23" or description of key moment
+  lossReason      String?  // "tactics", "time", "opening", "endgame", "opponent_blunder", "good_play"
+  reflection      String?  // The actual learning/lesson from this game
   weekId          String   @unique
   week            Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
   createdAt       DateTime @default(now())
@@ -139,6 +145,16 @@ model Takeaway {
   date        DateTime
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// Dead streaks (the graveyard)
+model DeadStreak {
+  id        String   @id @default(cuid())
+  length    Int      // How many days the streak was
+  startDate DateTime // When the streak started
+  endDate   DateTime // When it died
+  reason    String?  // Optional: why you stopped
+  createdAt DateTime @default(now())
 }
 
 // User settings

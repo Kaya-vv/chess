@@ -28,11 +28,14 @@
 - [x] Streak display
 - [x] Day-specific reminders (Rapid/OTB/Review)
 - [x] Tilt warning modal
-- [x] Editable puzzle rating ⭐ NEW
-- [x] Editable rapid rating ⭐ NEW
-- [x] Editable club rank ⭐ NEW
-- [x] Quick-add rapid games ⭐ NEW
-- [x] Quick-add OTB games ⭐ NEW
+- [x] Editable puzzle rating
+- [x] Editable rapid rating
+- [x] Editable club rank
+- [x] Quick-add rapid games
+- [x] Quick-add OTB games
+- [x] Progressive streak badges (Bronze/Silver/Gold) ⭐ NEW
+- [x] Streak risk warning (after 8 PM) ⭐ NEW
+- [x] Milestone progress display ⭐ NEW
 
 **Dashboard**:
 - [x] Key metrics overview
@@ -43,6 +46,7 @@
 - [x] Puzzle rating trend chart
 - [x] Weekly puzzles bar chart
 - [x] Weekly summary table
+- [x] Streak Graveyard section ⭐ NEW
 
 **Week View**:
 - [x] Week-by-week breakdown
@@ -55,6 +59,9 @@
 - [x] OTB games list
 - [x] Game result badges
 - [x] Basic filtering/sorting
+- [x] Post-game reflection (required) ⭐ NEW
+- [x] Critical moment tracking ⭐ NEW
+- [x] Loss/win reason categorization ⭐ NEW
 
 **Settings**:
 - [x] Reminder toggles
@@ -69,6 +76,22 @@
 - [x] Responsive design (mobile + desktop)
 - [x] Loading states
 - [x] Error handling
+
+**Streak Consequence System** ⭐ NEW:
+- [x] DeadStreak database model
+- [x] Dead streaks API (GET/POST)
+- [x] StreakBadge component (Bronze 7+, Silver 14+, Gold 30+)
+- [x] StreakGraveyard component (tombstone display)
+- [x] Time-based streak risk warning
+- [x] Milestone progress tracking
+
+**Post-Game Reflection System** ⭐ NEW:
+- [x] Critical moment field in games
+- [x] Loss/win reason dropdown (6 options)
+- [x] Required reflection field
+- [x] Reflection UI in rapid game modal
+- [x] Reflection UI in OTB game modal
+- [x] Save disabled until reflection filled
 
 ### 🚧 Partially Implemented (20-80%)
 
@@ -85,6 +108,7 @@
 - [ ] Search/filter interface
 - [ ] Tag management
 - [ ] Association with games
+- [ ] Spaced repetition for review
 
 ### ❌ Not Implemented (0%)
 
@@ -92,10 +116,11 @@
 - [ ] Success toast notifications
 - [ ] Import JSON backup
 - [ ] Edit existing games
-- [ ] Game analysis notes
-- [ ] Rapid rating history tracking
+- [ ] Automatic streak death detection (on missed day)
+- [ ] Weekly Motivation Renewal (Monday ritual)
 
 **Medium Priority Missing**:
+- [ ] Micro-progress visibility (mistake rates, theme mastery)
 - [ ] Custom theme editor
 - [ ] Weekly email summaries
 - [ ] Undo functionality
@@ -116,43 +141,55 @@
 - UI components setup
 - Dashboard & Today views
 
-**Phase 2** (Enhancement - Completed Feb 2, 2026):
+**Phase 2** (Enhancement - Feb 2, 2026):
 - Interactive rating controls
 - Quick-add game functionality
 - Rapid rating visibility
 
-**Phase 3** (Future):
-- Takeaways vault UI
+**Phase 3** (Accountability - Feb 2, 2026) ⭐ NEW:
+- Streak consequence system (badges, graveyard)
+- Post-game reflection requirements
+- Time-based streak warnings
+
+**Phase 4** (Future):
+- Weekly Motivation Renewal
+- Micro-progress visibility
+- Takeaways vault UI with spaced repetition
 - Review checkpoints UI
 - Toast notifications
 - Import functionality
 
 ## Metrics
 
-**Files**: ~50+ TypeScript/TSX files
-**Components**: 13 shadcn/ui components + custom components
-**API Routes**: 9 main endpoints
-**Database Models**: 7 models
-**Lines of Code**: ~5,000+ (estimated)
+**Files**: ~55+ TypeScript/TSX files
+**Components**: 13 shadcn/ui components + 4 custom components
+**API Routes**: 10 main endpoints
+**Database Models**: 8 models
+**Lines of Code**: ~6,000+ (estimated)
 
 **Feature Coverage**:
-- Core features: 95% complete
-- Nice-to-have features: 30% complete
-- Future ideas: 0% complete
+- Core features: 98% complete
+- Accountability features: 80% complete ⭐ NEW
+- Nice-to-have features: 35% complete
+- Future ideas: 5% complete
 
 ## What's Left vs What's Done
 
 **Done**:
-✅ Complete user flow for daily chess improvement tracking  
-✅ All essential CRUD operations  
-✅ Data visualization (charts, heatmaps)  
-✅ Responsive, polished UI  
-✅ Interactive stat management  
-✅ Quick game logging  
+✅ Complete user flow for daily chess improvement tracking
+✅ All essential CRUD operations
+✅ Data visualization (charts, heatmaps)
+✅ Responsive, polished UI
+✅ Interactive stat management
+✅ Quick game logging
+✅ Streak consequence system (badges, graveyard, warnings)
+✅ Forced post-game reflection
 
 **Left**:
-⏳ Enhanced notifications and feedback  
-⏳ Data import capabilities  
-⏳ Review and reflection features  
-⏳ Advanced game management  
-⏳ Community/social features  
+⏳ Weekly motivation renewal (Monday ritual)
+⏳ Micro-progress visibility (mistake trends)
+⏳ Enhanced notifications and feedback
+⏳ Data import capabilities
+⏳ Review and reflection features
+⏳ Advanced game management (edit existing)
+⏳ Automatic streak death detection

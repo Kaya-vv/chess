@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { StreakGraveyard } from '@/components/StreakGraveyard';
 
 interface WeeklyStat {
   weekNumber: number;
@@ -335,41 +336,45 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Weekly Puzzles Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Target className="w-5 h-5" />
-            Weekly Puzzles Completed
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[200px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={weeklyPuzzleData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                <XAxis dataKey="week" stroke="#666" fontSize={12} />
-                <YAxis stroke="#666" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#111',
-                    border: '1px solid #333',
-                    borderRadius: '8px',
-                  }}
-                />
-                <Bar dataKey="puzzles" fill="#22c55e" radius={[4, 4, 0, 0]}>
-                  {weeklyPuzzleData.map((entry, index) => (
-                    <Cell
-                      key={index}
-                      fill={entry.puzzles > 0 ? '#22c55e' : '#333'}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Weekly Puzzles Chart & Streak Graveyard */}
+      <div className="grid lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Target className="w-5 h-5" />
+              Weekly Puzzles Completed
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={weeklyPuzzleData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                  <XAxis dataKey="week" stroke="#666" fontSize={12} />
+                  <YAxis stroke="#666" fontSize={12} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#111',
+                      border: '1px solid #333',
+                      borderRadius: '8px',
+                    }}
+                  />
+                  <Bar dataKey="puzzles" fill="#22c55e" radius={[4, 4, 0, 0]}>
+                    {weeklyPuzzleData.map((entry, index) => (
+                      <Cell
+                        key={index}
+                        fill={entry.puzzles > 0 ? '#22c55e' : '#333'}
+                      />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <StreakGraveyard />
+      </div>
 
       {/* Weekly Summary Table */}
       <Card>
