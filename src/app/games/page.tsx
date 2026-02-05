@@ -135,7 +135,7 @@ interface OTBGame {
 }
 
 export default function GamesPage() {
-  const { analyzePosition, isReady: engineReady, evaluating: engineEvaluating } = useStockfish();
+  const { analyzePosition, newGame, isReady: engineReady, evaluating: engineEvaluating } = useStockfish();
   const [rapidGames, setRapidGames] = useState<RapidGame[]>([]);
   const [analyzingGameId, setAnalyzingGameId] = useState<string | null>(null);
   const [otbGames, setOTBGames] = useState<OTBGame[]>([]);
@@ -416,7 +416,11 @@ export default function GamesPage() {
     // Evaluate every position
     for (let i = 0; i < fens.length; i++) {
       const result = await analyzePosition(fens[i], 12);
-      const currentEval = result.isMate ? (result.score > 0 ? 1000 : -1000) : result.score;
+      // Stockfish UCI returns eval from the side-to-move's perspective.
+      // Normalize to ALWAYS White's perspective so comparisons work correctly.
+      // fens[even] = White to move, fens[odd] = Black to move.
+      const rawEval = result.isMate ? (result.score > 0 ? 1000 : -1000) : result.score;
+      const currentEval = (i % 2 === 0) ? rawEval : -rawEval;
 
       if (i > 0) {
         const moveIndex = Math.ceil(i / 2);
@@ -587,6 +591,7 @@ export default function GamesPage() {
         inaccuracies,
         criticalMoment: criticalMomentStr,
         suggestedReflection: structuredReflection,
+        reflection: structuredReflection,
         timeManagement,
         openingAccuracy: phaseAccuracy.opening,
         middlegameAccuracy: phaseAccuracy.middlegame,
@@ -602,6 +607,7 @@ export default function GamesPage() {
     if (!game.pgn || !engineReady) return;
     setAnalyzingGameId(game.id);
     try {
+      await newGame();
       await runDeepAnalysis(game);
       fetchGames();
     } catch (e) {
@@ -622,6 +628,8 @@ export default function GamesPage() {
       setBatchProgress({ current: i + 1, total: unanalyzed.length });
       setAnalyzingGameId(unanalyzed[i].id);
       try {
+        // Reset Stockfish state between games to prevent hangs
+        await newGame();
         await runDeepAnalysis(unanalyzed[i]);
       } catch (e) {
         console.error(`Failed to analyze game ${unanalyzed[i].id}:`, e);
@@ -1016,130 +1024,103 @@ export default function GamesPage() {
                             </div>
                           )}
 
-                          {game.reflection ? (
-                            <div className="bg-secondary/20 rounded-md p-3 border border-border/30">
-                              <p className="text-sm italic text-foreground/80">
-                                "{game.reflection}"
-                              </p>
-                              {game.lossReason && (
-                                <Badge variant="outline" className="mt-2 text-[10px] opacity-70">
-                                  {GAME_OUTCOME_REASONS.find(r => r.value === game.lossReason)?.label.split(' (')[0]}
-                                </Badge>
-                              )}
-                            </div>
-                          ) : game.source === 'chess.com' ? (
-                            <div className={cn(
-                              "rounded-md p-3 border",
-                              game.suggestedReflection
-                                ? "bg-blue-500/5 border-blue-500/20"
-                                : "bg-secondary/10 border-border/30"
-                            )}>
-                              {game.suggestedReflection && (() => {
-                                const structured = parseStructuredReflection(game.suggestedReflection);
-                                if (structured) {
-                                  // Rich structured display
-                                  return (
-                                    <>
-                                      {/* Headline */}
-                                      <p className="text-sm font-semibold text-foreground mb-3">
-                                        {structured.headline}
-                                      </p>
-
-                                      {/* Key Moments */}
-                                      {structured.moments && (
-                                        <div className="mb-3 space-y-1.5">
-                                          <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400">Key Mistakes</p>
-                                          {structured.moments.split('\n').map((line: string, idx: number) => (
-                                            <p key={idx} className="text-xs text-foreground/70 pl-2 border-l-2 border-rose-500/30">
-                                              {line}
-                                            </p>
-                                          ))}
-                                        </div>
-                                      )}
-
-                                      {/* Pattern Alert */}
-                                      {structured.patternAlert && (
-                                        <div className="mb-3 p-2 rounded bg-amber-500/10 border border-amber-500/20">
-                                          <p className="text-xs text-amber-300">
-                                            {structured.patternAlert}
-                                          </p>
-                                        </div>
-                                      )}
-
-                                      {/* Strengths & Weaknesses side by side */}
-                                      {(structured.strengths.length > 0 || structured.weaknesses.length > 0) && (
-                                        <div className="grid grid-cols-2 gap-2 mb-3">
-                                          {structured.strengths.length > 0 && (
-                                            <div>
-                                              <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Strengths</p>
-                                              {structured.strengths.map((s: string, idx: number) => (
-                                                <p key={idx} className="text-[11px] text-foreground/60">+ {s}</p>
-                                              ))}
-                                            </div>
-                                          )}
-                                          {structured.weaknesses.length > 0 && (
-                                            <div>
-                                              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400 mb-1">To Improve</p>
-                                              {structured.weaknesses.map((w: string, idx: number) => (
-                                                <p key={idx} className="text-[11px] text-foreground/60">- {w}</p>
-                                              ))}
-                                            </div>
-                                          )}
-                                        </div>
-                                      )}
-
-                                      {/* Advice */}
-                                      {structured.advice.length > 0 && (
-                                        <div className="mb-3">
-                                          <p className="text-[10px] font-bold uppercase tracking-wider text-blue-400 mb-1">Focus Next Game</p>
-                                          {structured.advice.map((a: string, idx: number) => (
-                                            <p key={idx} className="text-xs text-blue-200/70">{a}</p>
-                                          ))}
-                                        </div>
-                                      )}
-
-                                      <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-7 text-[10px] bg-blue-500/10 border-blue-500/30 hover:bg-blue-500/20 text-blue-300"
-                                        onClick={() => handleAcceptSuggestion(game)}
-                                      >
-                                        Accept & Log
-                                      </Button>
-                                    </>
-                                  );
-                                }
-                                // Fallback: plain text (old reflections)
+                          {(game.reflection || game.suggestedReflection) ? (
+                            (() => {
+                              const text = game.reflection || game.suggestedReflection || '';
+                              const structured = parseStructuredReflection(text);
+                              if (structured) {
                                 return (
-                                  <>
-                                    <div className="flex items-center gap-2 mb-2 text-blue-400">
-                                      <Sparkles className="w-3 h-3" />
-                                      <span className="text-[10px] font-bold uppercase tracking-wider">Suggested Reflection</span>
-                                    </div>
-                                    <p className="text-sm italic text-blue-100/70 mb-3">
-                                      "{game.suggestedReflection}"
+                                  <div className="rounded-md p-3 border bg-secondary/20 border-border/30">
+                                    {/* Headline */}
+                                    <p className="text-sm font-semibold text-foreground mb-3">
+                                      {structured.headline}
                                     </p>
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 text-[10px] bg-blue-500/10 border-blue-500/30 hover:bg-blue-500/20 text-blue-300"
-                                      onClick={() => handleAcceptSuggestion(game)}
-                                    >
-                                      Accept & Log
-                                    </Button>
-                                  </>
+
+                                    {/* Key Moments */}
+                                    {structured.moments && (
+                                      <div className="mb-3 space-y-1.5">
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400">Key Mistakes</p>
+                                        {structured.moments.split('\n').map((line: string, idx: number) => (
+                                          <p key={idx} className="text-xs text-foreground/70 pl-2 border-l-2 border-rose-500/30">
+                                            {line}
+                                          </p>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {/* Pattern Alert */}
+                                    {structured.patternAlert && (
+                                      <div className="mb-3 p-2 rounded bg-amber-500/10 border border-amber-500/20">
+                                        <p className="text-xs text-amber-300">
+                                          {structured.patternAlert}
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    {/* Strengths & Weaknesses side by side */}
+                                    {(structured.strengths.length > 0 || structured.weaknesses.length > 0) && (
+                                      <div className="grid grid-cols-2 gap-2 mb-3">
+                                        {structured.strengths.length > 0 && (
+                                          <div>
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 mb-1">Strengths</p>
+                                            {structured.strengths.map((s: string, idx: number) => (
+                                              <p key={idx} className="text-[11px] text-foreground/60">+ {s}</p>
+                                            ))}
+                                          </div>
+                                        )}
+                                        {structured.weaknesses.length > 0 && (
+                                          <div>
+                                            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-400 mb-1">To Improve</p>
+                                            {structured.weaknesses.map((w: string, idx: number) => (
+                                              <p key={idx} className="text-[11px] text-foreground/60">- {w}</p>
+                                            ))}
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* Advice */}
+                                    {structured.advice.length > 0 && (
+                                      <div>
+                                        <p className="text-[10px] font-bold uppercase tracking-wider text-blue-400 mb-1">Focus Next Game</p>
+                                        {structured.advice.map((a: string, idx: number) => (
+                                          <p key={idx} className="text-xs text-blue-200/70">{a}</p>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {game.lossReason && (
+                                      <Badge variant="outline" className="mt-2 text-[10px] opacity-70">
+                                        {GAME_OUTCOME_REASONS.find(r => r.value === game.lossReason)?.label.split(' (')[0]}
+                                      </Badge>
+                                    )}
+                                  </div>
                                 );
-                              })()}
-                              {!game.suggestedReflection && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="w-full text-xs text-muted-foreground hover:text-foreground h-8"
-                                  onClick={() => handleEditReflection(game)}
-                                >
-                                  Add Reflection
-                                </Button>
-                              )}
+                              }
+                              // Fallback: plain text (old reflections or manually written)
+                              return (
+                                <div className="bg-secondary/20 rounded-md p-3 border border-border/30">
+                                  <p className="text-sm italic text-foreground/80">
+                                    "{text}"
+                                  </p>
+                                  {game.lossReason && (
+                                    <Badge variant="outline" className="mt-2 text-[10px] opacity-70">
+                                      {GAME_OUTCOME_REASONS.find(r => r.value === game.lossReason)?.label.split(' (')[0]}
+                                    </Badge>
+                                  )}
+                                </div>
+                              );
+                            })()
+                          ) : game.source === 'chess.com' ? (
+                            <div className="bg-secondary/10 rounded-md p-3 border border-border/30">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="w-full text-xs text-muted-foreground hover:text-foreground h-8"
+                                onClick={() => handleEditReflection(game)}
+                              >
+                                Add Reflection
+                              </Button>
                             </div>
                           ) : (
                             <Button

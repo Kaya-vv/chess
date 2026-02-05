@@ -51,8 +51,8 @@ function buildHeadline(analysis: GameAnalysisResult): string {
     if (accuracy > 80) {
       return `Quality Loss in the ${openingShort} — You Played Well`;
     }
-    // Check for endgame collapse
-    if (phaseAccuracy.endgame < phaseAccuracy.opening - 20 && phaseAccuracy.endgame < 60) {
+    // Check for endgame collapse (only if game reached endgame)
+    if (analysis.moveCount > 40 && phaseAccuracy.endgame < phaseAccuracy.opening - 20 && phaseAccuracy.endgame < 60) {
       return `Endgame Collapse After Strong Opening (${openingShort})`;
     }
     // Check for opening disaster
@@ -147,11 +147,14 @@ function buildPatternAlert(
     );
   }
 
-  // Phase weakness pattern
+  // Phase weakness pattern (skip endgame if game didn't reach it)
   if (patterns.blunderPhase && analysis.phaseAccuracy[patterns.blunderPhase] < 65) {
-    alerts.push(
-      `Your ${patterns.blunderPhase} remains a consistent weakness (${analysis.phaseAccuracy[patterns.blunderPhase]}% this game vs ${patterns.weakestPhase} weakness overall).`
-    );
+    const reachedPhase = patterns.blunderPhase !== 'endgame' || analysis.moveCount > 40;
+    if (reachedPhase) {
+      alerts.push(
+        `Your ${patterns.blunderPhase} remains a consistent weakness (${analysis.phaseAccuracy[patterns.blunderPhase]}% this game vs ${patterns.weakestPhase} weakness overall).`
+      );
+    }
   }
 
   // Accuracy trend
