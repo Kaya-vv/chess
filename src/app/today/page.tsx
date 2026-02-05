@@ -92,14 +92,20 @@ interface ChecklistItemProps {
   label: string;
   sublabel?: string;
   progress?: string;
+  onClick?: () => void;
+  clickable?: boolean;
 }
 
-function ChecklistItem({ checked, label, sublabel, progress }: ChecklistItemProps) {
+function ChecklistItem({ checked, label, sublabel, progress, onClick, clickable = false }: ChecklistItemProps) {
   return (
-    <div className={cn(
-      "flex items-start gap-3 p-3 rounded-lg transition-colors",
-      checked ? "bg-emerald-500/10" : "bg-secondary/30"
-    )}>
+    <div
+      className={cn(
+        "flex items-start gap-3 p-3 rounded-lg transition-colors",
+        checked ? "bg-emerald-500/10" : "bg-secondary/30",
+        clickable && !checked && "cursor-pointer hover:bg-secondary/50"
+      )}
+      onClick={!checked && clickable ? onClick : undefined}
+    >
       {checked ? (
         <CheckCircle2 className="w-5 h-5 text-emerald-500 mt-0.5 flex-shrink-0" />
       ) : (
@@ -154,6 +160,10 @@ export default function TodayPage() {
   const [otbOpponent, setOtbOpponent] = useState('');
   const [otbOpponentRating, setOtbOpponentRating] = useState('');
   const [otbHigherRanked, setOtbHigherRanked] = useState(false);
+
+  // Refs for scrolling to sections
+  const rapidGameSectionRef = useRef<HTMLDivElement>(null);
+  const otbGameSectionRef = useRef<HTMLDivElement>(null);
 
   const dailyTarget = data?.dailyPuzzleTarget || 15;
 
@@ -277,7 +287,7 @@ export default function TodayPage() {
 
   const handleQuickAddOTBGame = async (result: string) => {
     if (!otbOpponent.trim()) return;
-    
+
     setAddingOTBGame(true);
     try {
       const res = await fetch('/api/games/otb', {
@@ -301,6 +311,26 @@ export default function TodayPage() {
       console.error('Error adding OTB game:', error);
     } finally {
       setAddingOTBGame(false);
+    }
+  };
+
+  const handleToggleOTBReview = async () => {
+    if (!data?.todayOTBGame) return;
+
+    try {
+      const res = await fetch('/api/games/otb', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          reviewed: !data.todayOTBGame.reviewed,
+        }),
+      });
+
+      if (res.ok) {
+        fetchData();
+      }
+    } catch (error) {
+      console.error('Error toggling OTB review:', error);
     }
   };
 
@@ -687,6 +717,13 @@ export default function TodayPage() {
                   checked={!!todayRapidGame}
                   label="Play 1 rapid game"
                   sublabel="Analyze it afterwards"
+                  clickable={true}
+                  onClick={() => {
+                    rapidGameSectionRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'center',
+                    });
+                  }}
                 />
               )}
 
@@ -695,6 +732,13 @@ export default function TodayPage() {
                 <ChecklistItem
                   checked={!!todayOTBGame}
                   label="Play OTB game at club"
+                  clickable={true}
+                  onClick={() => {
+                    otbGameSectionRef.current?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'center',
+                    });
+                  }}
                 />
               )}
 
@@ -704,6 +748,8 @@ export default function TodayPage() {
                   checked={!!todayOTBGame?.reviewed}
                   label="Review this week's OTB game"
                   sublabel="Your brain first, then engine"
+                  clickable={true}
+                  onClick={handleToggleOTBReview}
                 />
               )}
             </div>
@@ -848,7 +894,7 @@ export default function TodayPage() {
 
       {/* Quick-Add Game Sections */}
       {isRapidDay && !todayRapidGame && (
-        <Card className="border-blue-500/30 bg-blue-500/5">
+        <Card ref={rapidGameSectionRef} className="border-blue-500/30 bg-blue-500/5">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Clock className="w-5 h-5 text-blue-500" />
@@ -887,7 +933,7 @@ export default function TodayPage() {
       )}
 
       {isOTBDay && !todayOTBGame && (
-        <Card className="border-amber-500/30 bg-amber-500/5">
+        <Card ref={otbGameSectionRef} className="border-amber-500/30 bg-amber-500/5">
           <CardHeader className="pb-3">
             <CardTitle className="text-lg flex items-center gap-2">
               <Crown className="w-5 h-5 text-amber-500" />

@@ -10,6 +10,7 @@ import {
   Settings,
   Crown,
   Flame,
+  Target,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +19,7 @@ const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/week/1', label: 'Weeks', icon: CalendarDays },
   { href: '/games', label: 'Games', icon: Swords },
+  { href: '/weaknesses', label: 'Weaknesses', icon: Target },
   { href: '/reviews', label: 'Reviews', icon: ClipboardCheck },
   { href: '/settings', label: 'Settings', icon: Settings },
 ];

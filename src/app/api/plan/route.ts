@@ -45,6 +45,60 @@ export async function PATCH(request: Request) {
       data,
     });
 
+    // If puzzle rating was updated, also update the current week's puzzleEnd
+    if (data.currentPuzzleRating !== undefined || data.currentRapidRating !== undefined) {
+      const today = new Date();
+
+      // Find the current week
+      const currentWeek = await prisma.week.findFirst({
+        where: {
+          planId: plan.id,
+          startDate: { lte: today },
+          endDate: { gte: today },
+        },
+      });
+
+      if (currentWeek) {
+        const updateData: any = {};
+        if (data.currentPuzzleRating !== undefined) {
+          updateData.puzzleEnd = data.currentPuzzleRating;
+          updateData.puzzleStart = currentWeek.puzzleStart ?? data.currentPuzzleRating;
+        }
+        if (data.currentRapidRating !== undefined) {
+          updateData.rapidEnd = data.currentRapidRating;
+          updateData.rapidStart = currentWeek.rapidStart ?? data.currentRapidRating;
+        }
+
+        await prisma.week.update({
+          where: { id: currentWeek.id },
+          data: updateData,
+        });
+
+        // ALSO update today's DayEntry for daily resolution history
+        if (data.currentPuzzleRating !== undefined) {
+          const startOfToday = new Date();
+          startOfToday.setHours(0, 0, 0, 0);
+
+          const todayEntry = await prisma.dayEntry.findFirst({
+            where: {
+              weekId: currentWeek.id,
+              date: {
+                gte: startOfToday,
+                lt: new Date(startOfToday.getTime() + 24 * 60 * 60 * 1000)
+              }
+            }
+          });
+
+          if (todayEntry) {
+            await prisma.dayEntry.update({
+              where: { id: todayEntry.id },
+              data: { puzzleRating: data.currentPuzzleRating }
+            });
+          }
+        }
+      }
+    }
+
     return NextResponse.json(updated);
   } catch (error) {
     console.error('Error updating plan:', error);

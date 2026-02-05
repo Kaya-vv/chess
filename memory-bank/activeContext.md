@@ -1,41 +1,50 @@
 # Active Context
 
-**Last Updated**: 2026-02-02
+**Last Updated**: 2026-02-05
 
 ## Current State
 
-✅ **Just Completed**: Streak Consequence System & Post-Game Reflection
+✅ **Just Completed**: Chess.com Automation & Stockfish Deep Analysis (Phases 1-2.5)
 
 **What Changed**:
 
-### Feature 1: Streak Consequence System
-- Added `DeadStreak` model to track broken streaks (length, dates, reason)
-- Created `StreakBadge` component with progressive badges (Bronze 7+, Silver 14+, Gold 30+)
-- Created `StreakGraveyard` component showing dead streaks as tombstones
-- Added "Last chance to keep your streak" warning after 8 PM if day incomplete
-- Added milestone display ("X days to Silver badge")
-- Integrated graveyard into Dashboard page
+### 1. Chess.com Automated Sync (Phase 1 & 1.5)
+- **Background Sync**: Automated monthly PGN fetching with multi-parser resilience.
+- **Auto-Mapping**: Games are automatically assigned to the correct week and extracted for metadata (ELO, Opening).
+- **Automated Insights**: Added `suggestedReflection` to remove manual friction from historical games.
 
-### Feature 2: Forced Post-Game Reflection
-- Added reflection fields to `RapidGame` and `OTBGame` models:
-  - `criticalMoment` - Where the game turned
-  - `lossReason` - Dropdown (tactics, time, opening, endgame, opponent_blunder, good_play)
-  - `reflection` - Required lesson learned
-- Updated game modals to require reflection before saving
-- Styled reflection section with highlighted "Post-Game Reflection" box
+### 2. Stockfish Deep Analysis (Phase 2 & 2.5)
+- **Engine Logic**: Integrated Stockfish.js Web Worker for move-by-move evaluation.
+- **Accuracy Scoring**: Developed a professional accuracy metric (0-100) based on centipawn loss.
+- **Critical Moment Detection**: Automatic identification of key eval swings (e.g., "Move 23: Missed tactic").
+- **Dynamic Reflections**: Upgraded static templates to "real" engine-backed advice citing specific move numbers and termination reasons.
 
-**Files Created**:
-- `src/components/StreakBadge.tsx` - Progressive badge component
-- `src/components/StreakGraveyard.tsx` - Tombstone display component
-- `src/app/api/streaks/route.ts` - Dead streaks API
+### 3. Critical Fixes & Polish
+- **Next.js 15 Compatibility**: Fixed `params` promise unwrapping in the patching route.
+- **Prisma Stability**: Resolved file-lock EPERM issues on Windows with clean regeneration.
+- **Backfill Script**: Successfully refreshed all 184 synced games with dynamic insights.
 
 **Files Modified**:
-- `prisma/schema.prisma` - Added DeadStreak model, reflection fields
-- `src/app/today/page.tsx` - Updated streak display with badges
-- `src/app/dashboard/page.tsx` - Added Streak Graveyard section
-- `src/app/games/page.tsx` - Added reflection fields to both modals
+- `prisma/schema.prisma` - Substantial extension of `RapidGame` model.
+- `src/app/api/chess-com/sync/route.ts` - Core sync and basic analysis logic.
+- `src/app/games/page.tsx` - Massive UI upgrade for "Automated Insights" and Deep Analysis triggering.
+- `src/hooks/use-stockfish.ts` - Architecture for browser-based engine evaluation.
+- `src/app/api/games/rapid/[id]/route.ts` - Refactor for data-driven updates and Next.js 15.
 
 ## What's Working Now
+
+**Dashboard**:
+1. ✅ Puzzle rating history chart (now properly tracking weekly changes)
+2. ✅ Heatmap showing daily completion
+3. ✅ Weekly stats and progress metrics
+4. ✅ Streak graveyard visualization
+
+**Today Page - Interactive Checklist**:
+1. ✅ Clickable rapid game task → scrolls to quick-add section
+2. ✅ Clickable OTB game task → scrolls to quick-add section
+3. ✅ Clickable review task → instantly toggles reviewed status
+4. ✅ Hover effects show which items are clickable
+5. ✅ Completed items not clickable (already done)
 
 **Streak System**:
 1. ✅ Progressive badge display (Bronze/Silver/Gold)
@@ -51,30 +60,33 @@
 4. ✅ Can't save game without reflection
 5. ✅ Works for both Rapid and OTB games
 
-**Previous Features** (still working):
-- Daily puzzle tracking with progress bar
-- Editable ratings (puzzle, rapid, club rank)
-- Quick-add games on Today page
-- Streak display, day checklists, tilt warning
-- Dashboard stats, charts, heatmap
-- Week view, Games page, Reviews, Settings
+**Core Features** (fully working):
+- ✅ Automated Chess.com sync with multi-parser logic
+- ✅ Stockfish deep analysis with accuracy charts
+- ✅ Dynamic engine-backed reflections
+- ✅ Daily puzzle tracking with progress bar & confetti
+- ✅ Heatmap and Dashboard statistics
+- ✅ Streak system (Badges, Graveyard, Warnings)
+- ✅ Post-game reflection (required for manual, suggested for sync)
 
-## Known Issues
+## What's Left
+- ⏳ Weekly motivation renewal (Monday ritual)
+- ⏳ Micro-progress visibility (mistake trends)
+- ⏳ Takeaways vault UI (spaced repetition)
+- ⏳ Data import/export capabilities expansion
 
-- Prisma generate may fail if dev server is running (Windows file lock)
-- Solution: Stop dev server, run `npx prisma generate`, restart
-
-## Next Likely Tasks
-
-Based on original plan (Features 3-4 saved for future):
-1. **Weekly Motivation Renewal** - Monday recommitment ritual
-2. **Micro-Progress Visibility** - Mistake rate trends, theme mastery
-3. Success toast notifications
-4. Takeaways vault UI (spaced repetition)
+## Next Milestone
+- **Phase 3: Advanced Pattern Dashboard** - Aggregate blunder patterns and theme mastery across all analyzed games.
 
 ## Development Notes
 
-**New Patterns Established**:
+**New Patterns Established** (This Session):
+- Auto-sync current week's puzzle rating when Plan rating updates
+- Smooth scroll to sections using refs for better UX
+- Click-to-toggle pattern for review tasks
+- Conditional clickability based on completion state
+
+**Previous Patterns**:
 - Progressive badge system with milestone tracking
 - Streak risk detection based on time of day
 - Required reflection before game save (forces deeper analysis)
@@ -84,9 +96,10 @@ Based on original plan (Features 3-4 saved for future):
 - DeadStreak model added for tracking broken streaks
 - RapidGame/OTBGame models extended with reflection fields
 
-**API Ready**:
+**API Enhancements**:
+- `/api/plan` PATCH now auto-updates Week.puzzleEnd and puzzleStart
+- `/api/games/otb` POST can update existing game (used for review toggle)
 - `/api/streaks` - GET all dead streaks, POST new dead streak
-- Existing game APIs accept new reflection fields
 
 ## Context for Next Session
 

@@ -174,6 +174,22 @@ useEffect(() => {
 - Critical moment tracking
 - Categorized loss/win reasons (tactics, time, opening, endgame, opponent_blunder, good_play)
 
+**Automated Sync Loop** ⭐ NEW:
+- User triggers sync → `/api/chess-com/sync` fetches PGN archives.
+- Multi-parser strategy (pgn-parser with chess.js fallback) ensures robust metadata extraction.
+- Automatic week assignment based on game timestamp matches the 12-week schedule.
+
+**Deep Analysis Flow** ⭐ NEW:
+- User clicks Zap → Web Worker loads Stockfish.js.
+- Frontend iterates through move history, sending FENs to the worker.
+- Move-by-move evaluation calculates Centipawn Loss and identifies Critical Moments (swings > 2.0).
+- Final accuracy score and "Professional" suggested reflection are generated and saved.
+
+**Stockfish Worker Pattern** ⭐ NEW:
+- Logic encapsulated in `useStockfish` hook.
+- Communicates with worker via `postMessage` (UCI protocol: `position fen`, `go depth`).
+- State-driven evaluation (`isReady`, `evaluating`) provides real-time UI feedback.
+
 ### 8. Validation Rules
 
 - OTB games: One per week maximum (enforced by unique constraint)

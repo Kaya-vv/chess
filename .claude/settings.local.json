@@ -4,7 +4,18 @@
       "Bash(npx prisma db push:*)",
       "Bash(npx prisma generate)",
       "Bash(npx tsc:*)",
-      "Bash(timeout 20 npm run dev:*)"
+      "Bash(timeout 20 npm run dev:*)",
+      "Bash(npm run ctx:*)",
+      "Bash(npm run dev:*)",
+      "WebSearch",
+      "Bash(git add:*)",
+      "Bash(git commit -m \"$\\(cat <<''EOF''\ndocs: Add Chess.com integration Phase 1 design\n\nComprehensive design document for Chess.com API integration:\n- Import last 3 months of rapid games\n- Basic metadata extraction \\(opening, opponent, time control\\)\n- Manual sync with deduplication\n- Settings page integration\n- Games page visual enhancements\n\nPhase 1 scope: Import + basic analysis \\(no Stockfish yet\\)\n\nCo-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>\nEOF\n\\)\")",
+      "Bash(git check-ignore:*)",
+      "Bash(git commit:*)",
+      "Bash(git worktree:*)",
+      "Bash(npm install:*)",
+      "Bash(npm run build:*)",
+      "Bash(curl:*)"
     ]
   }
 }

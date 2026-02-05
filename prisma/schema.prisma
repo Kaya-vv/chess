@@ -58,6 +58,7 @@ model DayEntry {
   dayOfWeek    String   // Mon, Tue, Wed, etc.
   theme        String   // The tactic theme for this day
   puzzlesDone  Int      @default(0)
+  puzzleRating Int?     // Puzzle rating at end of this day
   notes        String?
   completed    Boolean  @default(false)
   weekId       String
@@ -73,6 +74,18 @@ model RapidGame {
   id              String   @id @default(cuid())
   date            DateTime
   result          String   // "win", "loss", "draw"
+  source          String   @default("manual") // "manual" | "chess.com"
+  opponentName    String?  // Chess.com username
+  opponentRating  Int?     // Their rating at time of game
+  timeControl     String?  // e.g., "15+10", "10+0"
+  opening         String?  // From ECO header: "B20: Sicilian Defense"
+  chessComUrl     String?  // Link to game on Chess.com
+  accuracy        Float?   // Engine accuracy percentage
+  blunders        Int?     @default(0)
+  mistakes        Int?     @default(0)
+  inaccuracies    Int?     @default(0)
+  engineEval      Float?   // Final evaluation
+  timeManagement  String?  // Description of time usage (e.g. "Rushed opening")
   keyTakeaway     String?
   pgn             String?  // Optional PGN
   link            String?  // Optional chess.com link
@@ -80,6 +93,14 @@ model RapidGame {
   criticalMoment  String?  // "Move 23" or description of key moment
   lossReason      String?  // "tactics", "time", "opening", "endgame", "opponent_blunder", "good_play"
   reflection      String?  // The actual learning/lesson from this game
+  suggestedReflection String? // AI-generated suggestion based on game patterns
+  // Deep analysis fields (Phase 2)
+  openingAccuracy    Float?   // Accuracy in opening phase (moves 1-15)
+  middlegameAccuracy Float?   // Accuracy in middlegame (moves 16-40)
+  endgameAccuracy    Float?   // Accuracy in endgame (moves 41+)
+  criticalMoments    String?  // JSON array of CriticalMoment objects
+  clockData          String?  // JSON ClockData object
+  blunderTypes       String?  // JSON Record<BlunderType, number>
   weekId          String
   week            Week     @relation(fields: [weekId], references: [id], onDelete: Cascade)
   createdAt       DateTime @default(now())
@@ -167,6 +188,7 @@ model Settings {
   theme                 String   @default("dark")
   passcodeEnabled       Boolean  @default(false)
   passcodeHash          String?
+  chessComUsername      String?
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }

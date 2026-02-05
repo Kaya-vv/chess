@@ -10,6 +10,11 @@ import {
   Sun,
   Lock,
   Info,
+  Globe,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  Trophy,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 
 interface Settings {
   id: string;
@@ -26,12 +32,24 @@ interface Settings {
   reminderTime: string;
   theme: string;
   passcodeEnabled: boolean;
+  chessComUsername: string | null;
+}
+
+interface SyncResult {
+  gamesImported: number;
+  gamesSkipped: number;
+  parseErrors: number;
+  nonRapidSkipped: number;
+  errors?: string[];
 }
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   const fetchSettings = async () => {
     try {
@@ -150,6 +168,34 @@ export default function SettingsPage() {
     }
   };
 
+  const handleSync = async () => {
+    if (!settings?.chessComUsername) return;
+
+    setSyncing(true);
+    setSyncError(null);
+    setSyncResult(null);
+
+    try {
+      const res = await fetch('/api/chess-com/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: settings.chessComUsername }),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        setSyncError(result.error || 'Sync failed');
+      } else {
+        setSyncResult(result);
+      }
+    } catch (error) {
+      setSyncError('Network error. Please try again.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
@@ -246,6 +292,79 @@ export default function SettingsPage() {
               Reminders use browser notifications. Make sure to allow notifications when prompted.
             </p>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Chess.com Integration */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Globe className="w-5 h-5 text-blue-400" />
+            Chess.com Integration
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="chess-username">Chess.com Username</Label>
+            <div className="flex gap-2">
+              <Input
+                id="chess-username"
+                value={settings.chessComUsername || ''}
+                onChange={(e) => updateSetting('chessComUsername', e.target.value)}
+                placeholder="your-username"
+                className="flex-1"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Used to automatically import your rapid games for analysis.
+            </p>
+          </div>
+
+          {settings.chessComUsername && (
+            <Button
+              onClick={handleSync}
+              disabled={syncing}
+              className="w-full bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              {syncing ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Syncing Games...
+                </>
+              ) : (
+                <>
+                  <Globe className="mr-2 h-4 w-4" />
+                  Sync Chess.com Games
+                </>
+              )}
+            </Button>
+          )}
+
+          {syncResult && (
+            <div className="space-y-2">
+              <Alert className="bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertDescription>
+                  Imported {syncResult.gamesImported} rapid games
+                  {syncResult.gamesSkipped > 0 &&
+                    ` (${syncResult.gamesSkipped} duplicates skipped)`}
+                </AlertDescription>
+              </Alert>
+
+              {(syncResult.nonRapidSkipped > 0 || syncResult.parseErrors > 0) && (
+                <p className="text-[10px] text-muted-foreground px-1">
+                  Note: {syncResult.nonRapidSkipped || 0} non-rapid games and {syncResult.parseErrors || 0} failed to parse.
+                </p>
+              )}
+            </div>
+          )}
+
+          {syncError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{syncError}</AlertDescription>
+            </Alert>
+          )}
         </CardContent>
       </Card>
 

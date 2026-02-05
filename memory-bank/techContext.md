@@ -11,6 +11,8 @@
 **Icons**: lucide-react
 **Utilities**: date-fns, canvas-confetti
 **Charts**: recharts
+**Engine**: Stockfish.js (Web Worker) ⭐ NEW
+**Chess Logic**: chess.js, @mliebelt/pgn-parser ⭐ NEW
 
 ## Versions
 
@@ -34,8 +36,10 @@ chess-tracker/
 │   │   │   ├── games/         # Rapid & OTB game endpoints
 │   │   │   ├── plan/          # Plan endpoints
 │   │   │   ├── stats/         # Dashboard stats
-│   │   │   ├── streaks/       # Dead streaks API ⭐ NEW
-│   │   │   └── today/         # Today's aggregated data
+│   │   │   ├── streaks/       # Dead streaks API
+│   │   │   ├── today/         # Today's aggregated data
+│   │   │   └── chess-com/     # Chess.com integration ⭐ NEW
+│   │   │       └── sync/      # Background game sync
 │   │   ├── page.tsx           # Home (redirects)
 │   │   ├── today/             # Main daily view
 │   │   ├── dashboard/         # Stats overview
@@ -65,12 +69,12 @@ chess-tracker/
 Plan         # Single improvement plan with goals
 Week         # 7-day period with themes
 DayEntry     # Daily puzzle completion
-RapidGame    # Online rapid games (with reflection fields)
+RapidGame    # Online rapid games (with analysis & reflection)
 OTBGame      # OTB club games (with reflection fields)
 Review       # Milestone checkpoints
 Takeaway     # Searchable insights
-Settings     # User preferences
-DeadStreak   # Broken streak records ⭐ NEW
+Settings     # User preferences (including chessComUsername) ⭐ UPDATED
+DeadStreak   # Broken streak records
 ```
 
 ## Key Dependencies
@@ -134,15 +138,21 @@ DATABASE_URL="file:./dev.db"
 | `/api/games/rapid` | POST | Add rapid game (with reflection) |
 | `/api/games/otb` | GET | List OTB games |
 | `/api/games/otb` | POST | Add/update OTB game (with reflection) |
-| `/api/streaks` | GET | Get all dead streaks ⭐ NEW |
-| `/api/streaks` | POST | Record a dead streak ⭐ NEW |
-
-## Game Reflection Fields ⭐ NEW
+| `/api/streaks` | POST | Record a dead streak |
+| `/api/chess-com/sync` | POST | Sync games from Chess.com ⭐ NEW |
+| `/api/games/rapid/[id]` | PATCH | Update game (Deep Analysis) ⭐ NEW |
 
 Both `RapidGame` and `OTBGame` include:
 - `criticalMoment: String?` - Key turning point
-- `lossReason: String?` - Category (tactics, time, opening, endgame, opponent_blunder, good_play)
-- `reflection: String?` - Required lesson learned
+- `lossReason: String?` - Category (tactics, time, opening, etc.)
+- `reflection: String?` - User-written lesson
+
+**Chess.com Specifics** (`RapidGame` only):
+- `source`: "chess.com" or "manual"
+- `suggestedReflection`: AI-generated insights (dynamic based on termination)
+- `accuracy`: 0-100 score from Stockfish
+- `blunders/mistakes/inaccuracies`: Engine-derived counts
+- `opponentRating`, `timeControl`, `opening`, `chessComUrl`
 
 ## Known Issues
 

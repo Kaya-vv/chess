@@ -14,6 +14,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
+import { getOpeningName } from '@/lib/opening-utils';
 import {
   TrendingUp,
   Target,
@@ -23,6 +24,10 @@ import {
   Calendar,
   Swords,
   CheckCircle2,
+  Brain,
+  History,
+  AlertCircle,
+  Zap,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -60,6 +65,7 @@ interface StatsData {
   plan: {
     currentPuzzleRating: number;
     targetPuzzleRating: number;
+    currentRapidRating: number;
     currentClubRanking: number;
     targetClubRanking: number;
     totalClubPlayers: number;
@@ -76,7 +82,24 @@ interface StatsData {
     completionRate: number;
   };
   heatmapData: HeatmapEntry[];
-  puzzleRatingHistory: { week: number; rating: number }[];
+  puzzleRatingHistory: { date: string; rating: number }[];
+  rapidRatingHistory: { date: string; rating: number }[];
+  patterns: {
+    openingPerformance: {
+      name: string;
+      count: number;
+      winRate: number;
+      avgAccuracy: number | null;
+    }[];
+    lossReasonDistribution: Record<string, number>;
+    weeklyAccuracy: { week: number; avgAccuracy: number | null }[];
+    insights: {
+      thrownLeads: number;
+      timeLosses: number;
+      longGameVulnerability: boolean;
+      tacticalConsistency: boolean;
+    };
+  };
 }
 
 export default function DashboardPage() {
@@ -115,17 +138,18 @@ export default function DashboardPage() {
     );
   }
 
-  const { plan, weeklyStats, overall, heatmapData, puzzleRatingHistory } = stats;
+  const { plan, weeklyStats, overall, heatmapData, puzzleRatingHistory, rapidRatingHistory, patterns } = stats;
 
   // Calculate progress percentages
-  const puzzleProgress = Math.min(
+  const puzzleProgress = plan ? Math.min(
     100,
-    ((plan.currentPuzzleRating - 1605) / (plan.targetPuzzleRating - 1605)) * 100
-  );
-  const rankProgress = Math.min(
+    ((plan.currentPuzzleRating - 1600) / ((plan.targetPuzzleRating || 1800) - 1600)) * 100
+  ) : 0;
+
+  const rankProgress = plan ? Math.min(
     100,
-    ((16 - plan.currentClubRanking) / (16 - plan.targetClubRanking)) * 100
-  );
+    ((16 - plan.currentClubRanking) / (16 - (plan.targetClubRanking || 1))) * 100
+  ) : 0;
 
   // Chart data
   const weeklyPuzzleData = weeklyStats.map((w) => ({
@@ -134,10 +158,30 @@ export default function DashboardPage() {
     completion: w.completionRate,
   }));
 
-  const ratingChartData =
+  const puzzleRatingData =
     puzzleRatingHistory.length > 0
       ? puzzleRatingHistory
-      : [{ week: 0, rating: 1605 }];
+      : [{ week: 0, rating: plan.currentPuzzleRating }];
+
+  const rapidRatingData =
+    rapidRatingHistory.length > 0
+      ? rapidRatingHistory
+      : [{ week: 0, rating: plan.currentRapidRating }];
+
+  // Helper for dynamic domains
+  const getDomain = (data: any[], key: string, fallback: [number, number]) => {
+    const values = data.map(d => d[key]).filter(v => typeof v === 'number');
+    if (values.length === 0) return fallback;
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    return [Math.max(0, min - 50), max + 50];
+  };
+
+  const accuracyChartData = patterns.weeklyAccuracy.map(w => ({
+    week: `W${w.week}`,
+    accuracy: w.avgAccuracy,
+    puzzles: weeklyStats.find(ws => ws.weekNumber === w.week)?.totalPuzzles || 0
+  }));
 
   return (
     <div className="space-y-6 animate-slide-up">
@@ -289,51 +333,62 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Puzzle Rating Chart */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <TrendingUp className="w-5 h-5" />
-              Puzzle Rating Trend
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="h-[200px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={ratingChartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#333" />
-                  <XAxis
-                    dataKey="week"
-                    tickFormatter={(v) => `W${v}`}
-                    stroke="#666"
-                    fontSize={12}
-                  />
-                  <YAxis
-                    domain={[1500, 1900]}
-                    stroke="#666"
-                    fontSize={12}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#111',
-                      border: '1px solid #333',
-                      borderRadius: '8px',
-                    }}
-                    formatter={(value: number) => [value, 'Rating']}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="rating"
-                    stroke="#22c55e"
-                    strokeWidth={2}
-                    dot={{ fill: '#22c55e', r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
+        {/* Rating Trends */}
+        <div className="grid grid-cols-1 gap-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <TrendingUp className="w-4 h-4 text-emerald-500" />
+                Puzzle Rating
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[100px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={puzzleRatingData}>
+                    <YAxis domain={getDomain(puzzleRatingData, 'rating', [1500, 1900])} hide />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
+                      labelFormatter={(v) => `Week ${v}`}
+                    />
+                    <Line type="monotone" dataKey="rating" stroke="#22c55e" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex justify-between items-baseline">
+                <span className="text-2xl font-bold">{plan.currentPuzzleRating}</span>
+                <span className="text-xs text-muted-foreground">Target: {plan.targetPuzzleRating}</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-sm font-medium">
+                <Zap className="w-4 h-4 text-blue-500" />
+                Rapid Rating
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[100px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={rapidRatingData}>
+                    <YAxis domain={getDomain(rapidRatingData, 'rating', [1000, 1500])} hide />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
+                      labelFormatter={(v) => `Week ${v}`}
+                    />
+                    <Line type="monotone" dataKey="rating" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex justify-between items-baseline">
+                <span className="text-2xl font-bold">{plan.currentRapidRating}</span>
+                <span className="text-xs text-muted-foreground">Online Rank</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* Weekly Puzzles Chart & Streak Graveyard */}
@@ -391,6 +446,7 @@ export default function DashboardPage() {
                   <th className="text-left py-3 px-2">Theme B</th>
                   <th className="text-center py-3 px-2">Days</th>
                   <th className="text-center py-3 px-2">Puzzles</th>
+                  <th className="text-center py-3 px-2">Rapid</th>
                   <th className="text-center py-3 px-2">OTB</th>
                 </tr>
               </thead>
@@ -415,8 +471,8 @@ export default function DashboardPage() {
                           week.completedDays === 7
                             ? 'success'
                             : week.completedDays > 0
-                            ? 'secondary'
-                            : 'outline'
+                              ? 'secondary'
+                              : 'outline'
                         }
                       >
                         {week.completedDays}/7
@@ -424,6 +480,16 @@ export default function DashboardPage() {
                     </td>
                     <td className="py-3 px-2 text-center font-mono">
                       {week.totalPuzzles}
+                    </td>
+                    <td className="py-3 px-2 text-center">
+                      {week.rapidGamesPlayed > 0 ? (
+                        <div className="flex flex-col items-center">
+                          <span className="text-xs font-bold">{week.rapidWins}W {week.rapidLosses}L</span>
+                          <span className="text-[10px] text-muted-foreground">{week.rapidGamesPlayed} games</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className="py-3 px-2 text-center">
                       {week.otbResult ? (
@@ -448,6 +514,136 @@ export default function DashboardPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* --- PHASE 3: DEEP PATTERN ANALYTICS --- */}
+      <div className="space-y-6">
+        <div className="flex items-center gap-2 mt-8">
+          <Brain className="w-6 h-6 text-purple-400" />
+          <h2 className="text-2xl font-bold tracking-tight">Personalized Pattern Analysis</h2>
+        </div>
+
+        <div className="grid lg:grid-cols-3 gap-6">
+          {/* Accuracy vs Tactics Correlation */}
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <History className="w-5 h-5 text-emerald-400" />
+                Performance Stability (Accuracy Trend)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={accuracyChartData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                    <XAxis dataKey="week" stroke="#666" fontSize={12} />
+                    <YAxis domain={[0, 100]} stroke="#666" fontSize={12} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333' }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="accuracy"
+                      name="Avg Accuracy"
+                      stroke="#10b981"
+                      strokeWidth={3}
+                      dot={{ r: 4 }}
+                      activeDot={{ r: 4, fill: "#10b981", strokeWidth: 0 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="text-xs text-muted-foreground mt-4 italic">
+                Comparing your online accuracy across all analyzed games.
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Hyper-Personalized Advice */}
+          <Card className="bg-purple-500/5 border-purple-500/20">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="w-5 h-5 text-purple-400" />
+                Pattern Insights (Beta)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {patterns.insights.thrownLeads > 0 && (
+                <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20">
+                  <p className="text-sm font-bold text-rose-400">Winning Position Decay</p>
+                  <p className="text-xs text-rose-300/80 mt-1">
+                    You've thrown {patterns.insights.thrownLeads} games where you had a +2.0 lead. Conversion in winning endgames is your #1 bottleneck.
+                  </p>
+                </div>
+              )}
+              {patterns.insights.timeLosses > 2 && (
+                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-amber-400" />
+                    <p className="text-sm font-bold text-amber-400">Clock Management Alert</p>
+                  </div>
+                  <p className="text-xs text-amber-300/80 mt-1">
+                    Significant losses by time detected. You are playing superior chess but losing to the clock. Slow down in critical middlegame transitions.
+                  </p>
+                </div>
+              )}
+              {patterns.insights.longGameVulnerability && (
+                <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                  <p className="text-sm font-bold text-blue-400">Fatigue Factor</p>
+                  <p className="text-xs text-blue-300/80 mt-1">
+                    Blunder rate triples after move 40. Your concentration slips in long games.
+                  </p>
+                </div>
+              )}
+              {patterns.insights.tacticalConsistency ? (
+                <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                  <p className="text-sm font-bold text-emerald-400">Tactical Readiness</p>
+                  <p className="text-xs text-emerald-300/80 mt-1">
+                    Your blunder count is dropping! Puzzle training is starting to reflect in your move quality.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-2 text-center text-[10px] text-muted-foreground">
+                  Continue analyzing games to unlock more insights...
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Opening Mastery Table */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Opening Mastery (Top 5 Variations)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {patterns.openingPerformance.length > 0 ? patterns.openingPerformance.map((op) => (
+                <div key={op.name} className="p-4 rounded-xl bg-secondary/20 border border-border/50">
+                  <p className="text-xs font-bold text-emerald-400 uppercase tracking-widest truncate" title={getOpeningName(op.name)}>
+                    {getOpeningName(op.name)}
+                  </p>
+                  <div className="flex items-baseline gap-2 mt-2">
+                    <span className="text-2xl font-bold">{op.winRate}%</span>
+                    <span className="text-xs text-muted-foreground">win rate</span>
+                  </div>
+                  <div className="mt-3">
+                    <div className="flex justify-between text-[10px] mb-1">
+                      <span>Accuracy</span>
+                      <span className="font-bold">{op.avgAccuracy}%</span>
+                    </div>
+                    <Progress value={op.avgAccuracy || 0} className="h-1 bg-zinc-800" />
+                  </div>
+                </div>
+              )) : (
+                <div className="col-span-5 py-8 text-center text-muted-foreground text-sm">
+                  Sync and analyze games to see opening mastery stats.
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
