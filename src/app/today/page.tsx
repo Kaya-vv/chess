@@ -18,6 +18,11 @@ import {
   Zap,
   Plus,
   Minus,
+  Target,
+  Brain,
+  TrendingUp,
+  TrendingDown,
+  Crosshair,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,6 +82,24 @@ interface OTBGame {
   reviewed: boolean;
 }
 
+interface BriefingItem {
+  icon: 'target' | 'swords' | 'clock' | 'brain' | 'trending';
+  label: string;
+  message: string;
+  priority: number;
+}
+
+interface PreGameBriefing {
+  items: BriefingItem[];
+  hasData: boolean;
+}
+
+interface Schedule {
+  rapidGameDays: string[];
+  otbGameDay: string | null;
+  openings?: string[];
+}
+
 interface TodayData {
   dayEntry: DayEntry | null;
   plan: Plan | null;
@@ -85,6 +108,8 @@ interface TodayData {
   todayRapidGame: RapidGame | null;
   todayOTBGame: OTBGame | null;
   dailyPuzzleTarget: number;
+  briefing: PreGameBriefing | null;
+  schedule?: Schedule;
 }
 
 interface ChecklistItemProps {
@@ -337,10 +362,19 @@ export default function TodayPage() {
   const today = new Date();
   const dayName = format(today, 'EEEE');
   const dateStr = format(today, 'MMMM d, yyyy');
+  const dayAbbrev = format(today, 'EEE'); // "Mon", "Tue", etc.
 
-  const isRapidDay = ['Wednesday', 'Friday', 'Sunday'].includes(dayName);
-  const isOTBDay = dayName === 'Tuesday';
-  const isReviewDay = dayName === 'Wednesday';
+  // Use schedule from DB if available, fall back to hardcoded defaults
+  const rapidDays = data?.schedule?.rapidGameDays ?? ['Wed', 'Fri', 'Sun'];
+  const otbDay = data?.schedule?.otbGameDay ?? 'Tue';
+
+  const isRapidDay = rapidDays.includes(dayAbbrev);
+  const isOTBDay = otbDay ? dayAbbrev === otbDay : false;
+  // Review day = day after OTB day
+  const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const otbIndex = otbDay ? daysOfWeek.indexOf(otbDay) : -1;
+  const reviewDayAbbrev = otbIndex >= 0 ? daysOfWeek[(otbIndex + 1) % 7] : null;
+  const isReviewDay = reviewDayAbbrev ? dayAbbrev === reviewDayAbbrev : false;
 
   if (loading) {
     return (
@@ -831,6 +865,52 @@ export default function TodayPage() {
             <p className="text-muted-foreground">
               No training scheduled for today, or the plan hasn't started yet.
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Pre-Game Briefing - shows on game days when pattern data is available */}
+      {(isRapidDay || isOTBDay) && data?.briefing?.hasData && data.briefing.items.length > 0 && (
+        <Card className="border-cyan-500/30 bg-cyan-500/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <Crosshair className="w-5 h-5 text-cyan-400" />
+              Pre-Game Briefing
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Personalized from your last {data.briefing.items.length > 0 ? 'analyzed games' : ''}. Read this before you play.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {data.briefing.items.map((item, i) => {
+              const iconMap = {
+                target: <Target className="w-4 h-4 text-rose-400" />,
+                swords: <Swords className="w-4 h-4 text-amber-400" />,
+                clock: <Clock className="w-4 h-4 text-blue-400" />,
+                brain: <Brain className="w-4 h-4 text-purple-400" />,
+                trending: data?.briefing?.items[i]?.label === 'Momentum'
+                  ? <TrendingUp className="w-4 h-4 text-emerald-400" />
+                  : <TrendingDown className="w-4 h-4 text-rose-400" />,
+              };
+              const borderColors = {
+                target: 'border-rose-500/20',
+                swords: 'border-amber-500/20',
+                clock: 'border-blue-500/20',
+                brain: 'border-purple-500/20',
+                trending: 'border-emerald-500/20',
+              };
+              return (
+                <div key={i} className={cn("p-3 rounded-lg border bg-background/50", borderColors[item.icon])}>
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 shrink-0">{iconMap[item.icon]}</div>
+                    <div>
+                      <p className="text-xs font-bold uppercase text-muted-foreground mb-0.5">{item.label}</p>
+                      <p className="text-sm">{item.message}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       )}

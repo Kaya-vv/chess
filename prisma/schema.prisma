@@ -189,6 +189,11 @@ model Settings {
   passcodeEnabled       Boolean  @default(false)
   passcodeHash          String?
   chessComUsername      String?
+  // Configurable training schedule
+  dailyPuzzleTarget     Int      @default(15)
+  rapidGameDays         String   @default("Wed,Fri,Sun") // comma-separated day abbreviations
+  otbGameDay            String?  @default("Tue")
+  openingRepertoire     String   @default("Jobava London,Caro-Kann,Semi-Slav") // comma-separated
   createdAt             DateTime @default(now())
   updatedAt             DateTime @updatedAt
 }

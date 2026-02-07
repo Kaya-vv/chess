@@ -15,6 +15,10 @@ import {
   CheckCircle2,
   AlertCircle,
   Trophy,
+  Calendar,
+  Puzzle,
+  Swords,
+  BookOpen,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -33,6 +37,10 @@ interface Settings {
   theme: string;
   passcodeEnabled: boolean;
   chessComUsername: string | null;
+  dailyPuzzleTarget: number;
+  rapidGameDays: string;
+  otbGameDay: string | null;
+  openingRepertoire: string;
 }
 
 interface SyncResult {
@@ -291,6 +299,121 @@ export default function SettingsPage() {
               <Info className="w-4 h-4 mt-0.5 shrink-0" />
               Reminders use browser notifications. Make sure to allow notifications when prompted.
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Training Schedule */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="w-5 h-5 text-cyan-400" />
+            Training Schedule
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Daily Puzzle Target */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Puzzle className="w-4 h-4 text-emerald-400" />
+              Daily Puzzle Target
+            </Label>
+            <div className="flex items-center gap-3">
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={settings.dailyPuzzleTarget ?? 15}
+                onChange={(e) => {
+                  const val = parseInt(e.target.value) || 15;
+                  updateSetting('dailyPuzzleTarget', Math.max(1, Math.min(100, val)));
+                }}
+                className="w-24"
+              />
+              <span className="text-sm text-muted-foreground">puzzles per day</span>
+            </div>
+          </div>
+
+          {/* Rapid Game Days */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Swords className="w-4 h-4 text-blue-400" />
+              Rapid Game Days
+            </Label>
+            <p className="text-xs text-muted-foreground mb-2">
+              Select which days you play rapid games online
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => {
+                const currentDays = (settings.rapidGameDays || 'Wed,Fri,Sun').split(',').map(d => d.trim());
+                const isSelected = currentDays.includes(day);
+                return (
+                  <Button
+                    key={day}
+                    size="sm"
+                    variant={isSelected ? 'default' : 'outline'}
+                    className={isSelected ? 'bg-blue-600 hover:bg-blue-700' : ''}
+                    onClick={() => {
+                      const newDays = isSelected
+                        ? currentDays.filter(d => d !== day)
+                        : [...currentDays, day];
+                      // Keep in weekday order
+                      const ordered = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                        .filter(d => newDays.includes(d));
+                      updateSetting('rapidGameDays', ordered.join(','));
+                    }}
+                  >
+                    {day}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* OTB Game Day */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-amber-400" />
+              OTB Club Night
+            </Label>
+            <p className="text-xs text-muted-foreground mb-2">
+              Which day is your over-the-board club night?
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'None'].map((day) => {
+                const currentDay = settings.otbGameDay ?? 'Tue';
+                const isSelected = day === 'None' ? !currentDay : currentDay === day;
+                return (
+                  <Button
+                    key={day}
+                    size="sm"
+                    variant={isSelected ? 'default' : 'outline'}
+                    className={isSelected ? 'bg-amber-600 hover:bg-amber-700' : ''}
+                    onClick={() => {
+                      updateSetting('otbGameDay', day === 'None' ? null : day);
+                    }}
+                  >
+                    {day}
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Opening Repertoire */}
+          <div className="space-y-2">
+            <Label className="flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-purple-400" />
+              Opening Repertoire
+            </Label>
+            <p className="text-xs text-muted-foreground mb-2">
+              Comma-separated list of your main openings
+            </p>
+            <Input
+              value={settings.openingRepertoire || 'Jobava London,Caro-Kann,Semi-Slav'}
+              onChange={(e) => updateSetting('openingRepertoire', e.target.value)}
+              placeholder="e.g. Jobava London, Caro-Kann, Semi-Slav"
+            />
           </div>
         </CardContent>
       </Card>
