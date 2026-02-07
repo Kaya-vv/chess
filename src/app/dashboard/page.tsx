@@ -158,15 +158,24 @@ export default function DashboardPage() {
     completion: w.completionRate,
   }));
 
+  // Format rating history data for charts
   const puzzleRatingData =
     puzzleRatingHistory.length > 0
-      ? puzzleRatingHistory
-      : [{ week: 0, rating: plan.currentPuzzleRating }];
+      ? puzzleRatingHistory.map((item, index) => ({
+          date: format(parseISO(item.date), 'MMM d'),
+          rating: item.rating,
+          index,
+        }))
+      : [{ date: 'Start', rating: plan.currentPuzzleRating, index: 0 }];
 
   const rapidRatingData =
     rapidRatingHistory.length > 0
-      ? rapidRatingHistory
-      : [{ week: 0, rating: plan.currentRapidRating }];
+      ? rapidRatingHistory.map((item, index) => ({
+          date: format(parseISO(item.date), 'MMM d'),
+          rating: item.rating,
+          index,
+        }))
+      : [{ date: 'Start', rating: plan.currentRapidRating, index: 0 }];
 
   // Helper for dynamic domains
   const getDomain = (data: any[], key: string, fallback: [number, number]) => {
@@ -346,12 +355,14 @@ export default function DashboardPage() {
               <div className="h-[100px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={puzzleRatingData}>
+                    <XAxis dataKey="date" hide />
                     <YAxis domain={getDomain(puzzleRatingData, 'rating', [1500, 1900])} hide />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
-                      labelFormatter={(v) => `Week ${v}`}
+                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '12px' }}
+                      formatter={(value: number) => [`${value}`, 'Rating']}
+                      labelFormatter={(label) => label}
                     />
-                    <Line type="monotone" dataKey="rating" stroke="#22c55e" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="rating" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -373,12 +384,14 @@ export default function DashboardPage() {
               <div className="h-[100px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={rapidRatingData}>
+                    <XAxis dataKey="date" hide />
                     <YAxis domain={getDomain(rapidRatingData, 'rating', [1000, 1500])} hide />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '10px' }}
-                      labelFormatter={(v) => `Week ${v}`}
+                      contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '12px' }}
+                      formatter={(value: number) => [`${value}`, 'Rating']}
+                      labelFormatter={(label) => label}
                     />
-                    <Line type="monotone" dataKey="rating" stroke="#3b82f6" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="rating" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
