@@ -35,6 +35,9 @@ model Week {
   endDate        DateTime
   themeA         String      // Mon-Wed theme
   themeB         String      // Thu-Sun theme
+  themeARationale String?    // Why this theme was prescribed
+  themeBRationale String?    // Why this theme was prescribed
+  isAdaptive     Boolean     @default(false) // Whether themes were auto-prescribed
   puzzleStart    Int?        // Puzzle rating at start of week
   puzzleEnd      Int?        // Puzzle rating at end of week
   rapidStart     Int?

@@ -53,6 +53,9 @@ interface DayEntry {
     weekNumber: number;
     themeA: string;
     themeB: string;
+    themeARationale: string | null;
+    themeBRationale: string | null;
+    isAdaptive: boolean;
   };
 }
 
@@ -391,6 +394,14 @@ export default function TodayPage() {
   // Determine theme name (simplified)
   const themeName = dayEntry?.theme?.split(' ')[0] || 'tactic';
 
+  // Determine which theme rationale to show (A for Mon-Wed, B for Thu-Sun)
+  const isThemeADay = ['Mon', 'Tue', 'Wed'].includes(dayAbbrev);
+  const themeRationale = dayEntry?.week
+    ? isThemeADay
+      ? dayEntry.week.themeARationale
+      : dayEntry.week.themeBRationale
+    : null;
+
   // Check if all tasks are complete
   const allTasksComplete = puzzleTargetReached &&
     (!isRapidDay || !!todayRapidGame) &&
@@ -700,6 +711,12 @@ export default function TodayPage() {
                 <p className="text-sm text-muted-foreground mt-1">
                   Week {dayEntry.week.weekNumber} &bull; {dayName}
                 </p>
+                {themeRationale && dayEntry.week.isAdaptive && (
+                  <p className="text-xs text-cyan-400/80 mt-2 flex items-start gap-1">
+                    <Crosshair className="w-3 h-3 mt-0.5 shrink-0" />
+                    <span>Focus area: {themeRationale}</span>
+                  </p>
+                )}
               </div>
               {allTasksComplete && (
                 <Badge variant="success" className="gap-1">

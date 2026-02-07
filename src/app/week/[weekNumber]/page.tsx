@@ -12,6 +12,9 @@ import {
   Trophy,
   Star,
   Puzzle,
+  Lightbulb,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -61,6 +64,9 @@ interface Week {
   endDate: string;
   themeA: string;
   themeB: string;
+  themeARationale: string | null;
+  themeBRationale: string | null;
+  isAdaptive: boolean;
   puzzleStart: number | null;
   puzzleEnd: number | null;
   highlightMoment: string | null;
@@ -69,16 +75,41 @@ interface Week {
   otbGame: OTBGame | null;
 }
 
+interface PrescribedThemes {
+  themeA: string;
+  themeB: string;
+  rationaleA: string;
+  rationaleB: string;
+  basedOn: 'patterns' | 'defaults';
+}
+
+interface TrainingData {
+  weekNumber: number;
+  currentThemes: {
+    themeA: string;
+    themeB: string;
+    themeARationale: string | null;
+    themeBRationale: string | null;
+    isAdaptive: boolean;
+  };
+  prescribedThemes: PrescribedThemes;
+  isAdaptive: boolean;
+  analyzedGames: number;
+}
+
 export default function WeekPage() {
   const params = useParams();
   const router = useRouter();
   const weekNumber = parseInt(params.weekNumber as string, 10);
 
   const [week, setWeek] = useState<Week | null>(null);
+  const [trainingData, setTrainingData] = useState<TrainingData | null>(null);
   const [loading, setLoading] = useState(true);
   const [highlightMoment, setHighlightMoment] = useState('');
   const [puzzleEnd, setPuzzleEnd] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [applyingThemes, setApplyingThemes] = useState(false);
+  const [showSuggestion, setShowSuggestion] = useState(true);
 
   const fetchWeek = async () => {
     try {
@@ -96,8 +127,21 @@ export default function WeekPage() {
     }
   };
 
+  const fetchTrainingData = async () => {
+    try {
+      const res = await fetch('/api/training/current-week');
+      if (res.ok) {
+        const data = await res.json();
+        setTrainingData(data);
+      }
+    } catch (error) {
+      console.error('Error fetching training data:', error);
+    }
+  };
+
   useEffect(() => {
     fetchWeek();
+    fetchTrainingData();
   }, [weekNumber]);
 
   const handleToggleDay = async (dayId: string, completed: boolean) => {
@@ -141,6 +185,40 @@ export default function WeekPage() {
       console.error('Error saving week:', error);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleApplyThemes = async () => {
+    if (!week || !trainingData) return;
+
+    setApplyingThemes(true);
+    try {
+      await fetch(`/api/weeks/${weekNumber}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          themeA: trainingData.prescribedThemes.themeA,
+          themeB: trainingData.prescribedThemes.themeB,
+          themeARationale: trainingData.prescribedThemes.rationaleA,
+          themeBRationale: trainingData.prescribedThemes.rationaleB,
+          isAdaptive: true,
+        }),
+      });
+      await fetchWeek();
+      await fetchTrainingData();
+      setShowSuggestion(false);
+
+      // Celebrate!
+      confetti({
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#06b6d4', '#8b5cf6', '#ec4899'],
+      });
+    } catch (error) {
+      console.error('Error applying themes:', error);
+    } finally {
+      setApplyingThemes(false);
     }
   };
 
@@ -214,27 +292,156 @@ export default function WeekPage() {
 
       {/* Themes */}
       <div className="grid md:grid-cols-2 gap-4">
-        <Card>
+        <Card className={cn(week.isAdaptive && 'border-cyan-500/20')}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground uppercase tracking-wider">
-              Theme A (Mon-Wed)
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm text-muted-foreground uppercase tracking-wider">
+                Theme A (Mon-Wed)
+              </CardTitle>
+              {week.isAdaptive && (
+                <Badge variant="outline" className="text-xs border-cyan-500/30 text-cyan-400">
+                  Adaptive
+                </Badge>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             <p className="font-medium">{week.themeA}</p>
+            {week.themeARationale && (
+              <p className="text-xs text-muted-foreground mt-2">
+                {week.themeARationale}
+              </p>
+            )}
           </CardContent>
         </Card>
-        <Card>
+        <Card className={cn(week.isAdaptive && 'border-cyan-500/20')}>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground uppercase tracking-wider">
-              Theme B (Thu-Sun)
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-sm text-muted-foreground uppercase tracking-wider">
+                Theme B (Thu-Sun)
+              </CardTitle>
+              {week.isAdaptive && (
+                <Badge variant="outline" className="text-xs border-cyan-500/30 text-cyan-400">
+                  Adaptive
+                </Badge>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
             <p className="font-medium">{week.themeB}</p>
+            {week.themeBRationale && (
+              <p className="text-xs text-muted-foreground mt-2">
+                {week.themeBRationale}
+              </p>
+            )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Suggested Theme Update Card */}
+      {trainingData &&
+        trainingData.isAdaptive &&
+        trainingData.prescribedThemes.basedOn === 'patterns' &&
+        showSuggestion &&
+        weekNumber === trainingData.weekNumber && (
+          <Card className="border-cyan-500/30 bg-cyan-500/5">
+            <CardHeader className="pb-3">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2">
+                  <Lightbulb className="w-5 h-5 text-cyan-400" />
+                  <CardTitle className="text-lg">Suggested Theme Update</CardTitle>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 -mt-1 -mr-1"
+                  onClick={() => setShowSuggestion(false)}
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Based on your last {trainingData.analyzedGames} analyzed games
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Theme A Comparison */}
+              <div className="p-4 rounded-lg border border-border/50 bg-background/50">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">
+                  Theme A (Mon-Wed)
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="text-xs text-muted-foreground">Current:</div>
+                      <Badge variant="outline" className="text-xs">
+                        {week.themeA}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 my-2">
+                    <ArrowRight className="w-4 h-4 text-cyan-400" />
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-cyan-400 mb-1">
+                      {trainingData.prescribedThemes.themeA}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {trainingData.prescribedThemes.rationaleA}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Theme B Comparison */}
+              <div className="p-4 rounded-lg border border-border/50 bg-background/50">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">
+                  Theme B (Thu-Sun)
+                </div>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="text-xs text-muted-foreground">Current:</div>
+                      <Badge variant="outline" className="text-xs">
+                        {week.themeB}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 my-2">
+                    <ArrowRight className="w-4 h-4 text-cyan-400" />
+                    <div className="h-px flex-1 bg-border" />
+                  </div>
+                  <div>
+                    <div className="font-medium text-cyan-400 mb-1">
+                      {trainingData.prescribedThemes.themeB}
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {trainingData.prescribedThemes.rationaleB}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-3 pt-2">
+                <Button
+                  onClick={handleApplyThemes}
+                  disabled={applyingThemes}
+                  className="flex-1"
+                >
+                  {applyingThemes ? 'Applying...' : 'Apply Suggested Themes'}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => setShowSuggestion(false)}
+                >
+                  Keep Current
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
       {/* Progress Summary */}
       <Card>

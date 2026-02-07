@@ -44,16 +44,48 @@ export async function PATCH(
 
     const week = await prisma.week.findFirst({
       where: { weekNumber: weekNum },
+      include: {
+        dayEntries: true,
+      },
     });
 
     if (!week) {
       return NextResponse.json({ error: 'Week not found' }, { status: 404 });
     }
 
+    // Update the week record
     const updated = await prisma.week.update({
       where: { id: week.id },
       data,
     });
+
+    // If themes were updated, also update DayEntry.theme for unfilled days
+    if (data.themeA || data.themeB) {
+      const dayThemeMapping: Record<string, 'A' | 'B'> = {
+        Mon: 'A',
+        Tue: 'A',
+        Wed: 'A',
+        Thu: 'B',
+        Fri: 'B',
+        Sat: 'B',
+        Sun: 'B',
+      };
+
+      // Update each unfilled day entry with the new theme
+      for (const dayEntry of week.dayEntries) {
+        if (!dayEntry.completed) {
+          const themeType = dayThemeMapping[dayEntry.dayOfWeek];
+          const newTheme = themeType === 'A' ? data.themeA : data.themeB;
+
+          if (newTheme) {
+            await prisma.dayEntry.update({
+              where: { id: dayEntry.id },
+              data: { theme: newTheme },
+            });
+          }
+        }
+      }
+    }
 
     return NextResponse.json(updated);
   } catch (error) {
