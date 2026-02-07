@@ -2,160 +2,135 @@
 
 ## Stack
 
-**Framework**: Next.js 14+ (App Router)
-**Language**: TypeScript
-**Database**: SQLite with Prisma ORM
-**UI Library**: React 18+
-**Styling**: Tailwind CSS
-**Components**: shadcn/ui
-**Icons**: lucide-react
-**Utilities**: date-fns, canvas-confetti
-**Charts**: recharts
-**Engine**: Stockfish.js (Web Worker) ⭐ NEW
-**Chess Logic**: chess.js, @mliebelt/pgn-parser ⭐ NEW
-
-## Versions
-
-- Node.js: 18+ (check `package.json` for exact versions)
-- Next.js: 14.x with App Router
-- React: 18.x
-- Prisma: 5.x
-- TypeScript: 5.x
+| Layer | Technology | Version |
+|-------|-----------|---------|
+| Framework | Next.js (App Router) | 16.1 |
+| Language | TypeScript | 5 |
+| Database | SQLite + Prisma ORM | Prisma 5.22 |
+| UI | React | 19 |
+| Styling | Tailwind CSS | 4 |
+| Components | shadcn/ui (13 components) | - |
+| Icons | lucide-react | - |
+| Charts | Recharts | 3.7 |
+| Validation | Zod + React Hook Form | 4.3 / 7.71 |
+| Utilities | date-fns, canvas-confetti | 4.1 |
+| Chess Engine | stockfish.js (Web Worker) | 10.0.2 |
+| Chess Logic | chess.js, @mliebelt/pgn-parser | 1.4.0 / 1.4.19 |
+| Board UI | react-chessboard | 5.8.6 |
 
 ## Project Structure
 
 ```
 chess-tracker/
 ├── prisma/
-│   ├── schema.prisma          # Database models (8 models)
-│   └── seed.ts                # Database seeding
+│   ├── schema.prisma          # 9 database models
+│   ├── seed.ts                # Database seeding
+│   └── dev.db                 # SQLite database
 ├── src/
 │   ├── app/
-│   │   ├── api/               # API routes
-│   │   │   ├── days/          # Day entry endpoints
-│   │   │   ├── games/         # Rapid & OTB game endpoints
-│   │   │   ├── plan/          # Plan endpoints
-│   │   │   ├── stats/         # Dashboard stats
-│   │   │   ├── streaks/       # Dead streaks API
-│   │   │   ├── today/         # Today's aggregated data
-│   │   │   └── chess-com/     # Chess.com integration ⭐ NEW
-│   │   │       └── sync/      # Background game sync
-│   │   ├── page.tsx           # Home (redirects)
-│   │   ├── today/             # Main daily view
-│   │   ├── dashboard/         # Stats overview
-│   │   ├── week/              # Weekly view
-│   │   ├── games/             # Game management
+│   │   ├── api/               # 14+ API endpoints
+│   │   │   ├── today/         # Aggregated data + briefing + schedule
+│   │   │   ├── patterns/      # Player pattern computation
+│   │   │   ├── training/      # Adaptive theme prescription
+│   │   │   ├── stats/         # Dashboard aggregation
+│   │   │   ├── games/         # Rapid & OTB CRUD + deep analysis
+│   │   │   ├── chess-com/sync # Chess.com game import
+│   │   │   ├── days/[id]/     # Day entry updates
+│   │   │   ├── plan/          # Plan CRUD
+│   │   │   ├── weeks/         # Week data + theme updates
+│   │   │   ├── reviews/       # Review checkpoints
+│   │   │   ├── takeaways/     # Takeaways CRUD
+│   │   │   ├── streaks/       # Dead streaks
+│   │   │   └── settings/      # User settings
+│   │   ├── today/             # Daily view: checklist, briefing, schedule
+│   │   ├── dashboard/         # Stats: heatmap, charts
+│   │   ├── games/             # Game list + Stockfish deep analysis
+│   │   ├── weaknesses/        # Pattern analysis + weakness detection
+│   │   ├── week/              # Weekly view + adaptive theme suggestions
 │   │   ├── reviews/           # Review checkpoints
-│   │   └── settings/          # User settings
+│   │   └── settings/          # Settings + training schedule config
 │   ├── components/
-│   │   ├── ui/                # shadcn components (13)
-│   │   ├── StreakBadge.tsx    # Progressive badges ⭐ NEW
-│   │   └── StreakGraveyard.tsx # Dead streak display ⭐ NEW
+│   │   ├── ui/                # 13 shadcn components
+│   │   ├── features/          # Navigation
+│   │   ├── StreakBadge.tsx     # Progressive badges
+│   │   └── StreakGraveyard.tsx # Dead streak tombstones
+│   ├── hooks/
+│   │   └── use-stockfish.ts   # Stockfish Web Worker hook
 │   ├── lib/
-│   │   ├── db.ts              # Prisma client
-│   │   └── utils.ts           # cn() helper
+│   │   ├── db.ts              # Prisma client singleton
+│   │   ├── utils.ts           # cn() helper
+│   │   ├── pattern-engine.ts      # Cross-game pattern detection
+│   │   ├── reflection-generator.ts # Personalized game feedback
+│   │   ├── blunder-classifier.ts   # Position-aware blunder types
+│   │   ├── pgn-utils.ts           # Clock data, phase detection
+│   │   ├── opening-utils.ts       # ECO code mapping (50+ openings)
+│   │   ├── analysis-types.ts      # TypeScript interfaces
+│   │   ├── pre-game-briefing.ts   # Game-day briefing from patterns
+│   │   └── training-prescriber.ts # Weakness-to-theme mapping
 │   └── data/
-│       └── plan-data.ts       # Plan constants
-├── public/                    # Static assets
+│       └── plan-data.ts       # Fallback defaults (overridden by DB)
+├── public/
+│   └── stockfish.js           # Stockfish engine for Web Worker
 ├── CLAUDE.md                  # Development rules
 ├── PLAN.md                    # Development roadmap
-└── memory-bank/               # Project context
+├── PLAN-ADAPTIVE-THEMES.md    # Feature 3 plan (implemented)
+├── PLAN-FEATURES-4-5-6.md     # Features 4-6 plans (not yet implemented)
+└── memory-bank/               # This folder
 ```
 
-## Database Models
+## Database Models (9)
 
-```prisma
-// Core models
-Plan         # Single improvement plan with goals
-Week         # 7-day period with themes
-DayEntry     # Daily puzzle completion
-RapidGame    # Online rapid games (with analysis & reflection)
-OTBGame      # OTB club games (with reflection fields)
-Review       # Milestone checkpoints
-Takeaway     # Searchable insights
-Settings     # User preferences (including chessComUsername) ⭐ UPDATED
-DeadStreak   # Broken streak records
-```
-
-## Key Dependencies
-
-**Core**:
-- `next` - Framework
-- `react`, `react-dom` - UI
-- `@prisma/client` - Database ORM
-- `typescript` - Type safety
-
-**UI/Styling**:
-- `tailwindcss` - Styling
-- `@radix-ui/*` - Headless components (via shadcn)
-- `lucide-react` - Icons
-- `canvas-confetti` - Celebrations
-
-**Utilities**:
-- `date-fns` - Date manipulation
-- `recharts` - Data visualization
-- `clsx`, `tailwind-merge` - Class utilities
-- `zod` - Schema validation
-
-## Custom Components ⭐ NEW
-
-**StreakBadge** (`src/components/StreakBadge.tsx`):
-- Props: `streak: number`, `showWarning?: boolean`
-- Exports: `StreakBadge`, `StreakMilestone`
-- Features: Bronze/Silver/Gold badges, pulse animation on warning
-
-**StreakGraveyard** (`src/components/StreakGraveyard.tsx`):
-- Self-contained component that fetches from `/api/streaks`
-- Props: `className?: string`
-- Features: Tombstone cards, solemn gray styling
-
-## Environment Variables
-
-```env
-DATABASE_URL="file:./dev.db"
-```
-
-## Dev Commands
-
-- `npm run dev` - Start dev server (port 3000)
-- `npm run build` - Build for production
-- `npm run ctx` - Show project context
-- `npx prisma studio` - Open database GUI
-- `npx prisma db push` - Sync schema changes
-- `npx prisma generate` - Regenerate Prisma client
-- `npx prisma db seed` - Seed database
+| Model | Purpose | Key Fields |
+|-------|---------|------------|
+| Plan | Improvement plan with goals | ratings, club ranking, OTB record |
+| Week | 7-day period | themeA/B, themeARationale/B, isAdaptive |
+| DayEntry | Daily puzzle record | puzzlesDone, completed, theme |
+| RapidGame | Online games + analysis | accuracy, phaseAccuracies, criticalMoments (JSON), blunderTypes (JSON), clockData (JSON) |
+| OTBGame | Club games | opponent, result, reflection |
+| Review | Checkpoints (week 4, 8, final) | ratings, feeling, adjustments |
+| Takeaway | Insights vault | content, source, tags, opening, mistakeType |
+| Settings | Preferences + schedule | dailyPuzzleTarget, rapidGameDays, otbGameDay, openingRepertoire |
+| DeadStreak | Broken streaks | length, dates, reason |
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/today` | GET | Today's data (entry, plan, streak, games) |
-| `/api/stats` | GET | Dashboard statistics |
-| `/api/plan` | GET | Full plan with weeks |
-| `/api/plan` | PATCH | Update plan stats |
+| `/api/today` | GET | Today's data + briefing + schedule from DB |
+| `/api/patterns` | GET | Compute PlayerPatterns from all games |
+| `/api/training/current-week` | GET | Prescribed themes from weakness data |
+| `/api/stats` | GET | Dashboard stats + analytics |
+| `/api/plan` | GET/PATCH | Plan data / update stats |
 | `/api/days/[id]` | PATCH | Update day entry |
-| `/api/games/rapid` | GET | List rapid games |
-| `/api/games/rapid` | POST | Add rapid game (with reflection) |
-| `/api/games/otb` | GET | List OTB games |
-| `/api/games/otb` | POST | Add/update OTB game (with reflection) |
-| `/api/streaks` | POST | Record a dead streak |
-| `/api/chess-com/sync` | POST | Sync games from Chess.com ⭐ NEW |
-| `/api/games/rapid/[id]` | PATCH | Update game (Deep Analysis) ⭐ NEW |
+| `/api/games/rapid` | GET/POST | List/add rapid games |
+| `/api/games/rapid/[id]` | PATCH | Update game (deep analysis) |
+| `/api/games/otb` | GET/POST | List/add OTB games |
+| `/api/weeks/[weekNumber]` | GET/PATCH | Week data / update themes |
+| `/api/reviews/[type]` | GET/PATCH | Review checkpoints |
+| `/api/takeaways` | GET/POST | Takeaways with search/filter |
+| `/api/streaks` | GET/POST | Dead streaks |
+| `/api/settings` | GET/PATCH | User settings + schedule |
+| `/api/chess-com/sync` | POST | Import games from Chess.com |
 
-Both `RapidGame` and `OTBGame` include:
-- `criticalMoment: String?` - Key turning point
-- `lossReason: String?` - Category (tactics, time, opening, etc.)
-- `reflection: String?` - User-written lesson
+## Environment
 
-**Chess.com Specifics** (`RapidGame` only):
-- `source`: "chess.com" or "manual"
-- `suggestedReflection`: AI-generated insights (dynamic based on termination)
-- `accuracy`: 0-100 score from Stockfish
-- `blunders/mistakes/inaccuracies`: Engine-derived counts
-- `opponentRating`, `timeControl`, `opening`, `chessComUrl`
+```env
+DATABASE_URL="file:c:/Users/kayav/chess/frontend/chess-tracker/prisma/dev.db"
+```
+
+## Dev Commands
+
+```bash
+npm run dev          # Start dev server
+npm run build        # Production build
+npm run ctx          # Show project context
+npx prisma studio    # Database GUI
+npx prisma db push   # Sync schema changes
+npx prisma generate  # Regenerate client (STOP DEV SERVER FIRST on Windows)
+npx prisma db seed   # Seed database
+```
 
 ## Known Issues
 
-- Prisma generate may fail on Windows if dev server is running (file lock)
-- Solution: Stop dev server → `npx prisma generate` → restart
-- Pre-existing TS error in dashboard.tsx Tooltip formatter (recharts types)
+- **Prisma generate on Windows**: Fails with EPERM if dev server is running (file lock on query_engine DLL). Fix: stop dev server → generate → restart.
+- Pre-existing TS errors in `scripts/scan-dbs.ts` and `chess-com/sync/route.ts` (non-blocking)

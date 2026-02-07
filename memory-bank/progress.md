@@ -5,205 +5,133 @@
 ### ✅ Fully Implemented (100%)
 
 **Core Infrastructure**:
-- [x] Next.js project setup
-- [x] Prisma database schema
-- [x] Database seeding
-- [x] API route structure
-- [x] UI component library (shadcn/ui)
+- [x] Next.js 16 project with App Router
+- [x] Prisma database schema (9 models)
+- [x] Database seeding from plan-data.ts
+- [x] API route structure (14+ endpoints)
+- [x] UI component library (shadcn/ui, 13 components)
 
 **12-Week Plan System**:
-- [x] Plan model with goals
-- [x] Week model with themes
-- [x] Day entry tracking
-- [x] Rapid game tracking
+- [x] Plan model with goals and current stats
+- [x] Week model with themes (+ adaptive theme support)
+- [x] Day entry tracking with configurable puzzle target
+- [x] Rapid game tracking (Chess.com sync + manual)
 - [x] OTB game tracking
 
-**Today's Tab** (Main Interface):
-- [x] Daily puzzle checklist
-- [x] Progress bar with target
-- [x] Puzzle count input with increment buttons
-- [x] Notes field
-- [x] Mark complete functionality
-- [x] Auto-celebration on target reached
-- [x] Streak display
-- [x] Day-specific reminders (Rapid/OTB/Review)
-- [x] Tilt warning modal
-- [x] Editable puzzle rating
-- [x] Editable rapid rating
-- [x] Editable club rank
-- [x] Quick-add rapid games
-- [x] Quick-add OTB games
-- [x] Progressive streak badges (Bronze/Silver/Gold) ⭐ NEW
-- [x] Streak risk warning (after 8 PM) ⭐ NEW
-- [x] Milestone progress display ⭐ NEW
+**Today Page** (Main Interface):
+- [x] Daily puzzle checklist with configurable target
+- [x] Progress bar with confetti on target reached
+- [x] DB-driven game day reminders (configurable via Settings)
+- [x] Pre-Game Briefing card on game days (personalized from patterns)
+- [x] Theme rationale display when adaptive themes active
+- [x] Streak display with progressive badges (Bronze/Silver/Gold)
+- [x] Streak risk warning (after 8 PM)
+- [x] Editable puzzle/rapid rating and club rank
+- [x] Quick-add rapid and OTB games
+- [x] Tilt warning modal (2+ consecutive losses)
 
 **Dashboard**:
-- [x] Key metrics overview
-- [x] Puzzle rating progress
-- [x] Club ranking progress
-- [x] OTB record display
-- [x] Activity heatmap
-- [x] Puzzle rating trend chart
-- [x] Weekly puzzles bar chart
+- [x] Key metrics overview, activity heatmap
+- [x] Puzzle rating trend chart, weekly puzzles bar chart
 - [x] Weekly summary table
-- [x] Streak Graveyard section ⭐ NEW
+- [x] Streak Graveyard, opening performance, loss reason distribution
 
-**Week View**:
-- [x] Week-by-week breakdown
-- [x] Theme display
-- [x] Daily completion status
-- [x] Highlight moments
+**Weaknesses Page**:
+- [x] Top 3 weaknesses (scored/ranked from pattern engine)
+- [x] Phase accuracy breakdown (opening/middlegame/endgame)
+- [x] Blunder type distribution (5 categories)
+- [x] Opening report card with verdicts
+- [x] Performance by opponent strength
+- [x] Accuracy trend indicator
 
 **Games Management**:
-- [x] Rapid games list
-- [x] OTB games list
-- [x] Game result badges
-- [x] Basic filtering/sorting
-- [x] Post-game reflection (required)
-- [x] Critical moment tracking
-- [x] Loss/win reason categorization
-- [x] **Chess.com Integration** (100%) ⭐ NEW
-    - [x] Automatic monthly PGN sync
-    - [x] Multi-parser metadata extraction
-    - [x] Dashboard automated insights
-- [x] **Stockfish Deep Analysis** (100%) ⭐ NEW
-    - [x] Web Worker integration
-    - [x] Accuracy scoring (0-100)
-    - [x] Dynamic engine-backed reflections
+- [x] Rapid/OTB game lists with result badges
+- [x] Post-game reflection (required for manual, suggested for sync)
+- [x] Chess.com automated sync (multi-parser, 3-month archives)
+- [x] Stockfish deep analysis (Web Worker, move-by-move)
+- [x] Phase-specific accuracy, critical moment detection, blunder classification
+- [x] Clock data extraction & time management analysis
+- [x] Structured reflections (15+ variables: headline, critical moments, strengths, weaknesses, advice)
+
+**Analysis Engine** (6 libraries):
+- [x] `pattern-engine.ts` - cross-game pattern detection (openings, phases, blunders, time, accuracy trends)
+- [x] `reflection-generator.ts` - personalized post-game feedback
+- [x] `blunder-classifier.ts` - position-aware classification (5 types)
+- [x] `pgn-utils.ts` - clock data extraction, phase detection
+- [x] `opening-utils.ts` - ECO code mapping (50+ openings)
+- [x] `analysis-types.ts` - TypeScript interfaces
+
+**Personalization Layer** (Feb 7, 2026):
+- [x] `pre-game-briefing.ts` - surfaces pattern data before games
+- [x] Pre-Game Briefing card on Today page (game days only, 3+ analyzed games)
+- [x] `training-prescriber.ts` - maps weaknesses to weekly themes
+- [x] Adaptive weekly themes (suggest → apply workflow on Week page)
+- [x] `/api/training/current-week` endpoint
+- [x] Configurable daily puzzle target (1-100, stored in Settings DB)
+- [x] Configurable rapid game days (any day combination)
+- [x] Configurable OTB club night (any day or none)
+- [x] Configurable opening repertoire
+- [x] Training Schedule UI card on Settings page
 
 **Settings**:
-- [x] Reminder toggles
-- [x] Theme setting (dark only currently)
-- [x] Export as JSON
-- [x] Export as Markdown
-- [x] Passcode lock toggle
+- [x] Reminder toggles, theme, passcode lock
+- [x] Export as JSON / Markdown
+- [x] Chess.com username + sync button
+- [x] Training Schedule configuration
 
-**Special Features**:
-- [x] Confetti celebrations
-- [x] Tilt detection system
-- [x] Responsive design (mobile + desktop)
-- [x] Loading states
-- [x] Error handling
-
-**Streak Consequence System** ⭐ NEW:
-- [x] DeadStreak database model
-- [x] Dead streaks API (GET/POST)
-- [x] StreakBadge component (Bronze 7+, Silver 14+, Gold 30+)
-- [x] StreakGraveyard component (tombstone display)
-- [x] Time-based streak risk warning
-- [x] Milestone progress tracking
-
-**Post-Game Reflection System** ⭐ NEW:
-- [x] Critical moment field in games
-- [x] Loss/win reason dropdown (6 options)
-- [x] Required reflection field
-- [x] Reflection UI in rapid game modal
-- [x] Reflection UI in OTB game modal
-- [x] Save disabled until reflection filled
+**Streak System**:
+- [x] DeadStreak model, API, StreakBadge, StreakGraveyard components
+- [x] Time-based risk warning, milestone progress tracking
 
 ### 🚧 Partially Implemented (20-80%)
 
 **Reviews System** (20%):
-- [x] Database schema
-- [x] Basic API endpoints
+- [x] Database schema and basic API
 - [ ] UI for completing reviews
 - [ ] Review prompts at milestones
-- [ ] Review history view
 
 **Takeaways Vault** (10%):
-- [x] Database schema
-- [ ] UI for adding takeaways
-- [ ] Search/filter interface
-- [ ] Tag management
-- [ ] Association with games
-- [ ] Spaced repetition for review
+- [x] Database schema and basic API (GET with search, POST)
+- [ ] Spaced repetition fields, auto-creation, review UI, browse page
 
-### ❌ Not Implemented (0%)
+### ❌ Not Implemented - Planned (plans written in `PLAN-FEATURES-4-5-6.md`)
 
-**High Priority Missing**:
+**Feature 4: Rating-Bracket Calibration**:
+- [ ] `rating-brackets.ts` with scaled thresholds per rating band
+- [ ] Dynamic thresholds in `computeTop3Weaknesses()`
+- [ ] Bracket display on Weaknesses page
+
+**Feature 5: Weakness Trend Tracking**:
+- [ ] `WeeklySnapshot` model, auto-snapshot, sparkline charts
+
+**Feature 6: Takeaway Spaced Repetition**:
+- [ ] SM-2 algorithm, auto-create from analysis, review UI on Today, browse page
+
+**Other Backlog**:
 - [ ] Success toast notifications
 - [ ] Import JSON backup
 - [ ] Edit existing games
-- [ ] Automatic streak death detection (on missed day)
+- [ ] Automatic streak death detection
 - [ ] Weekly Motivation Renewal (Monday ritual)
-
-**Medium Priority Missing**:
-- [ ] Micro-progress visibility (mistake rates, theme mastery)
-- [ ] Custom theme editor
-- [ ] Weekly email summaries
-- [ ] Undo functionality
-- [ ] Keyboard shortcuts
-
-**Low Priority Missing**:
-- [ ] PDF export
-- [ ] Light theme
-- [ ] PWA support
-- [x] Chess.com API integration ⭐ DONE
-- [ ] Opening repertoire tracker
 
 ## Implementation Timeline
 
-**Phase 1** (Initial Build):
-- Database schema & seeding
-- Basic CRUD operations
-- UI components setup
-- Dashboard & Today views
-
-**Phase 2** (Enhancement - Feb 2, 2026):
-- Interactive rating controls
-- Quick-add game functionality
-- Rapid rating visibility
-
-**Phase 3** (Accountability - Feb 2, 2026):
-- Streak consequence system (badges, graveyard)
-- Post-game reflection requirements
-- Time-based streak warnings
-
-**Phase 4** (Automation & Analysis - Feb 5, 2026) ⭐ NEW:
-- Chess.com sync API
-- Stockfish move-by-move evaluation
-- Dynamic engine-backed reflections
-- Professional accuracy scoring
-
-**Phase 5** (Future):
-- Weekly Motivation Renewal
-- Micro-progress visibility
-- Takeaways vault UI with spaced repetition
-- Review checkpoints UI
-- Toast notifications
-- Import functionality
+| Phase | Date | Features |
+|-------|------|----------|
+| 1 | Initial | Core CRUD, UI components, dashboard, today view |
+| 2 | Feb 2 | Interactive ratings, quick-add games |
+| 3 | Feb 2 | Streak consequences, post-game reflections |
+| 4 | Feb 5 | Chess.com sync, Stockfish analysis, pattern engine, weaknesses page |
+| 5 | Feb 7 | Pre-game briefing, configurable schedule, adaptive themes |
+| 6 | Next | Rating calibration, weakness trends, takeaway spaced repetition |
 
 ## Metrics
 
-**Files**: ~55+ TypeScript/TSX files
-**Components**: 13 shadcn/ui components + 4 custom components
-**API Routes**: 10 main endpoints
-**Database Models**: 8 models
-**Lines of Code**: ~6,000+ (estimated)
+- **Files**: ~60+ TypeScript/TSX
+- **Components**: 13 shadcn/ui + 4 custom
+- **API Routes**: 14+ endpoints
+- **Database Models**: 9
+- **Analysis Libraries**: 8 (pattern-engine, reflection-generator, blunder-classifier, pgn-utils, opening-utils, analysis-types, pre-game-briefing, training-prescriber)
+- **Lines of Code**: ~8,000+ estimated
 
-**Feature Coverage**:
-- Core features: 98% complete
-- Accountability features: 80% complete ⭐ NEW
-- Nice-to-have features: 35% complete
-- Future ideas: 5% complete
-
-## What's Left vs What's Done
-
-**Done**:
-✅ Complete user flow for daily chess improvement tracking
-✅ All essential CRUD operations
-✅ Data visualization (charts, heatmaps)
-✅ Responsive, polished UI
-✅ Interactive stat management
-✅ Quick game logging
-✅ Streak consequence system (badges, graveyard, warnings)
-✅ Forced post-game reflection
-
-**Left**:
-⏳ Weekly motivation renewal (Monday ritual)
-⏳ Micro-progress visibility (mistake trends)
-⏳ Enhanced notifications and feedback
-⏳ Data import capabilities
-⏳ Review and reflection features
-⏳ Advanced game management (edit existing)
-⏳ Automatic streak death detection
+**Feature Coverage**: Core 98% | Analysis & Personalization 90% | Accountability 80% | Nice-to-have 40%
