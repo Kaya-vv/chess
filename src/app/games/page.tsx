@@ -415,7 +415,7 @@ export default function GamesPage() {
 
     // Evaluate every position
     for (let i = 0; i < fens.length; i++) {
-      const result = await analyzePosition(fens[i], 12);
+      const result = await analyzePosition(fens[i], 15);
       // Stockfish UCI returns eval from the side-to-move's perspective.
       // Normalize to ALWAYS White's perspective so comparisons work correctly.
       // fens[even] = White to move, fens[odd] = Black to move.
@@ -601,6 +601,43 @@ export default function GamesPage() {
         blunderTypes: JSON.stringify(blunderTypeMap),
       }),
     });
+
+    // Auto-create takeaways from analysis advice
+    if (reflection.advice && reflection.advice.length > 0) {
+      const dominantBlunderType = Object.entries(blunderTypeMap)
+        .sort(([, a], [, b]) => b - a)
+        .find(([, count]) => count > 0)?.[0] || null;
+
+      for (const advice of reflection.advice.slice(0, 2)) {
+        try {
+          // Check for exact content duplicates across ALL games (not just this one)
+          const existing = await fetch(`/api/takeaways?search=${encodeURIComponent(advice)}`);
+          const existingData = await existing.json();
+          const isDuplicate = Array.isArray(existingData) && existingData.some(
+            (t: { content: string }) => t.content === advice
+          );
+
+          if (!isDuplicate) {
+            await fetch('/api/takeaways', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                content: advice,
+                source: 'analysis',
+                opening: game.opening || null,
+                mistakeType: dominantBlunderType,
+                gameId: game.id,
+                gameType: 'rapid',
+                date: new Date().toISOString(),
+                nextReviewDate: new Date().toISOString(),
+              }),
+            });
+          }
+        } catch (e) {
+          console.error('Failed to create takeaway:', e);
+        }
+      }
+    }
   };
 
   const handleDeepAnalysis = async (game: RapidGame) => {

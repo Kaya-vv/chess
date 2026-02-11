@@ -19,6 +19,7 @@ import {
   Puzzle,
   Swords,
   BookOpen,
+  RotateCcw,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,9 @@ export default function SettingsPage() {
   const [syncing, setSyncing] = useState(false);
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [resettingAnalysis, setResettingAnalysis] = useState(false);
+  const [resetResult, setResetResult] = useState<{ gamesReset: number; takeawaysDeleted: number } | null>(null);
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   const fetchSettings = async () => {
     try {
@@ -201,6 +205,23 @@ export default function SettingsPage() {
       setSyncError('Network error. Please try again.');
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleResetAnalysis = async () => {
+    setResettingAnalysis(true);
+    setResetResult(null);
+    try {
+      const res = await fetch('/api/games/reset-analysis', { method: 'POST' });
+      const result = await res.json();
+      if (res.ok) {
+        setResetResult(result);
+        setShowResetConfirm(false);
+      }
+    } catch (error) {
+      console.error('Error resetting analysis:', error);
+    } finally {
+      setResettingAnalysis(false);
     }
   };
 
@@ -585,6 +606,61 @@ export default function SettingsPage() {
                 Coming Soon
               </Badge>
             </Button>
+          </div>
+
+          <div className="pt-4 border-t border-border/50">
+            <p className="text-sm text-muted-foreground mb-2">
+              Reset all game analysis data so you can re-run deep analysis with the latest engine improvements. Your games, reflections, and PGNs are kept.
+            </p>
+            {!showResetConfirm ? (
+              <Button
+                variant="outline"
+                className="border-amber-500/50 text-amber-400 hover:bg-amber-500/10"
+                onClick={() => setShowResetConfirm(true)}
+              >
+                <RotateCcw className="w-4 h-4 mr-2" />
+                Reset All Analysis
+              </Button>
+            ) : (
+              <div className="space-y-3 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30">
+                <p className="text-sm text-amber-300">
+                  This will clear accuracy scores, blunder classifications, critical moments, and reflections for all analyzed games, and remove all auto-generated takeaways. You'll need to re-run deep analysis on each game.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    disabled={resettingAnalysis}
+                    onClick={handleResetAnalysis}
+                  >
+                    {resettingAnalysis ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Resetting...
+                      </>
+                    ) : (
+                      'Confirm Reset'
+                    )}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowResetConfirm(false)}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {resetResult && (
+              <Alert className="mt-3 bg-emerald-500/10 border-emerald-500/30 text-emerald-400">
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertDescription>
+                  Reset analysis for {resetResult.gamesReset} game{resetResult.gamesReset !== 1 ? 's' : ''} and removed {resetResult.takeawaysDeleted} auto-generated takeaway{resetResult.takeawaysDeleted !== 1 ? 's' : ''}. Go to Games to re-run deep analysis.
+                </AlertDescription>
+              </Alert>
+            )}
           </div>
         </CardContent>
       </Card>

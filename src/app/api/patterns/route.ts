@@ -36,6 +36,22 @@ export async function GET() {
 
     const patterns = computePatterns(gameRecords, plan?.currentRapidRating ?? undefined);
 
+    // Auto-save a weekly snapshot for trend tracking
+    if (plan) {
+      try {
+        const today = new Date();
+        const diffMs = today.getTime() - new Date(plan.startDate).getTime();
+        const weekNumber = Math.min(12, Math.max(1, Math.ceil(diffMs / (7 * 24 * 60 * 60 * 1000))));
+        await prisma.weeklySnapshot.upsert({
+          where: { weekNumber },
+          create: { weekNumber, patternsJson: JSON.stringify(patterns) },
+          update: { patternsJson: JSON.stringify(patterns), computedAt: new Date() },
+        });
+      } catch (snapshotError) {
+        console.error('Failed to save weekly snapshot:', snapshotError);
+      }
+    }
+
     return NextResponse.json(patterns);
   } catch (error) {
     console.error('Error computing patterns:', error);

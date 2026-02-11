@@ -217,14 +217,11 @@ function extractGameMetadataRobust(pgnString: string, username: string): GameMet
     // Fallback to chess.js
     try {
         const chess = new Chess();
-        if (chess.loadPgn(pgnString)) {
-            const headers = chess.header();
-            return mapTags(headers, pgnString, username);
-        } else {
-            console.warn(`[SYNC-DEBUG] chess.js failed to load PGN`);
-        }
-    } catch (e: any) {
-        console.warn(`[SYNC-DEBUG] chess.js error: ${e.message}`);
+        chess.loadPgn(pgnString);
+        const headers = chess.header();
+        return mapTags(headers, pgnString, username);
+    } catch (e: unknown) {
+        console.warn(`[SYNC-DEBUG] chess.js error: ${e instanceof Error ? e.message : String(e)}`);
     }
 
     return null;

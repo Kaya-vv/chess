@@ -17,8 +17,8 @@ async function scan() {
             const plan = await prisma.plan.findFirst();
             const count = await prisma.rapidGame.count();
             console.log(`  RESULT: Plan ${plan ? 'FOUND' : 'NULL'}, Games: ${count}`);
-        } catch (e) {
-            console.log(`  ERROR at ${path}: ${e.message}`);
+        } catch (e: unknown) {
+            console.log(`  ERROR at ${path}: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
             await prisma.$disconnect();
         }

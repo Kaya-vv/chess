@@ -256,58 +256,93 @@ function buildAdvice(
   patterns?: PatternContext | null
 ): string[] {
   const advice: string[] = [];
+  const openingShort = shortenOpening(analysis.opening);
 
-  // Blunder-type-specific advice
+  // Get the top critical moments for personalized references
+  const topMoments = analysis.criticalMoments
+    .filter(m => m.isUserMove)
+    .sort((a, b) => b.evalSwing - a.evalSwing)
+    .slice(0, 3);
+
+  // Blunder-type-specific advice, personalized with actual move references
   const dominantType = getDominantBlunderType(analysis.blunderTypes);
-  if (dominantType) {
+  if (dominantType && topMoments.length > 0) {
+    const m = topMoments[0];
+    const evalStr = `${m.evalBefore > 0 ? '+' : ''}${m.evalBefore.toFixed(1)} → ${m.evalAfter > 0 ? '+' : ''}${m.evalAfter.toFixed(1)}`;
+
     switch (dominantType) {
       case 'hung_piece':
-        advice.push('Before pressing the clock, scan: "Is anything undefended?" Take 5 extra seconds on every move.');
+        advice.push(
+          `Move ${m.moveNumber} (${m.movePlayed}): left a piece undefended (${evalStr}). ${m.bestMove} kept things safe. Before pressing the clock, scan: "Is anything hanging?"`
+        );
         break;
       case 'missed_tactic':
-        advice.push('Focus on tactical puzzles this week. Look for checks, captures, and threats before each move.');
+        advice.push(
+          `Move ${m.moveNumber}: ${m.bestMove} was a stronger tactical shot than ${m.movePlayed} (${evalStr}). Always check for checks, captures, and threats before settling.`
+        );
         break;
       case 'bad_trade':
-        advice.push('Count the material value before every exchange. Ask: "Am I trading up or down?"');
+        advice.push(
+          `Move ${m.moveNumber} (${m.movePlayed}): unfavorable exchange (${evalStr}). ${m.bestMove} was better. Count material value before every trade.`
+        );
         break;
       case 'time_pressure':
-        advice.push('Set a pace target: no more than 2 minutes per move before move 20. Save time for critical moments.');
+        advice.push(
+          `Move ${m.moveNumber} (${m.movePlayed}): rushed under time pressure (${evalStr}). ${m.bestMove} was better. Budget your clock — max 2 min/move before move 20.`
+        );
         break;
       case 'positional':
-        advice.push('Study the resulting pawn structures from your openings. Positional mistakes often come from misunderstanding the pawn skeleton.');
+        advice.push(
+          `Move ${m.moveNumber}: ${m.bestMove} was positionally stronger than ${m.movePlayed} in the ${openingShort} (${evalStr}). Study the pawn structures from this opening.`
+        );
         break;
     }
   }
 
-  // Phase-specific advice
+  // Phase-specific advice with actual numbers from THIS game
   if (analysis.phaseAccuracy.endgame < 60 && analysis.moveCount > 40) {
-    advice.push('Practice basic endgames: king+pawn, rook endgames. These positions need technique, not calculation.');
+    advice.push(
+      `Endgame accuracy was only ${analysis.phaseAccuracy.endgame}% (vs ${analysis.phaseAccuracy.opening}% opening, ${analysis.phaseAccuracy.middlegame}% middlegame). Focus on endgame technique for the ${openingShort}.`
+    );
   }
   if (analysis.phaseAccuracy.opening < 60) {
-    advice.push(`Study the ${shortenOpening(analysis.opening)} more deeply. Know the first 10-12 moves and the key ideas.`);
+    advice.push(
+      `Opening accuracy was ${analysis.phaseAccuracy.opening}% in the ${openingShort}. Review the first 10-12 moves and key plans for this line.`
+    );
   }
 
-  // Time management advice
+  // Time management advice with specifics
   if (analysis.clockData?.timeTroubleStartMove && analysis.clockData.timeTroubleStartMove <= 25) {
-    advice.push('You ran low on time too early. Play your opening moves faster — you should know them by heart.');
+    advice.push(
+      `Time trouble started at move ${analysis.clockData.timeTroubleStartMove} in the ${openingShort}. Play opening moves faster — you should know them by heart.`
+    );
   }
   if (analysis.clockData && analysis.clockData.fastMoves > analysis.moveCount / 3) {
-    advice.push('Too many instant moves. Even in time trouble, try to spend at least 10 seconds scanning for tactics.');
+    const fastPct = Math.round((analysis.clockData.fastMoves / analysis.moveCount) * 100);
+    advice.push(
+      `${fastPct}% of moves were made in <5 seconds (${analysis.clockData.fastMoves}/${analysis.moveCount}). Even in time trouble, spend at least 10 seconds scanning for tactics.`
+    );
   }
 
   // Pattern-based advice
   if (patterns) {
     if (patterns.openingWinRate < 35 && patterns.openingGamesPlayed >= 5) {
-      advice.push(`Consider switching from the ${shortenOpening(analysis.opening)} — your win rate is only ${patterns.openingWinRate}% over ${patterns.openingGamesPlayed} games.`);
+      advice.push(
+        `Your ${openingShort} win rate is only ${patterns.openingWinRate}% across ${patterns.openingGamesPlayed} games. Consider adjusting your approach or switching openings.`
+      );
     }
     if (patterns.timeLossRate > 30) {
-      advice.push(`${patterns.timeLossRate}% of your losses are due to time. This is a fixable pattern — use faster opening moves.`);
+      advice.push(
+        `${patterns.timeLossRate}% of your recent losses are time-related. This is a fixable pattern — practice faster opening play.`
+      );
     }
   }
 
   // Result-specific
   if (analysis.result === 'loss' && analysis.accuracy > 80) {
-    advice.push("You played well but lost. Don't change your approach — this wasn't a bad-play loss.");
+    advice.push(
+      `${analysis.accuracy}% accuracy in a loss — you played well. The ${openingShort} wasn't the problem here. Don't change your approach.`
+    );
   }
 
   return advice.slice(0, 3); // Cap at 3 pieces of advice

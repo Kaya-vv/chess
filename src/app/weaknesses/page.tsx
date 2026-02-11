@@ -19,16 +19,27 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import type { PlayerPatterns } from '@/lib/pattern-engine';
+import { LineChart, Line, ResponsiveContainer } from 'recharts';
+
+interface Snapshot {
+  weekNumber: number;
+  patterns: PlayerPatterns;
+  computedAt: string;
+}
 
 export default function WeaknessesPage() {
   const [patterns, setPatterns] = useState<PlayerPatterns | null>(null);
+  const [snapshots, setSnapshots] = useState<Snapshot[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/patterns')
-      .then(res => res.json())
-      .then(data => {
-        if (!data.error) setPatterns(data);
+    Promise.all([
+      fetch('/api/patterns').then(res => res.json()),
+      fetch('/api/patterns/snapshot').then(res => res.json()),
+    ])
+      .then(([patternData, snapshotData]) => {
+        if (!patternData.error) setPatterns(patternData);
+        if (Array.isArray(snapshotData)) setSnapshots(snapshotData);
       })
       .catch(console.error)
       .finally(() => setLoading(false));
@@ -86,11 +97,48 @@ export default function WeaknessesPage() {
     <div className="space-y-6 animate-slide-up">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Weaknesses</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-3xl font-bold tracking-tight">Weaknesses</h1>
+          {patterns.ratingBracketLabel && (
+            <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-400">
+              {patterns.ratingBracketLabel} Player ({patterns.userRating})
+            </Badge>
+          )}
+        </div>
         <p className="text-muted-foreground">
           Based on {patterns.totalAnalyzedGames} analyzed games out of {patterns.totalGames} total
         </p>
       </div>
+
+      {/* Trend Summary */}
+      {snapshots.length >= 2 && (
+        <Card className="border-cyan-500/20">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-cyan-400" />
+              Trend (last {Math.min(snapshots.length, 4)} weeks)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {(['opening', 'middlegame', 'endgame'] as const).map(phase => {
+              const recent = snapshots.slice(-4);
+              const values = recent.map(s => Math.round(s.patterns.phaseAccuracies?.[phase] || 0));
+              const first = values[0];
+              const last = values[values.length - 1];
+              const diff = last - first;
+              const arrow = diff > 3 ? ' \u2191\u2191' : diff > 0 ? ' \u2191' : diff < -3 ? ' \u2193\u2193' : diff < 0 ? ' \u2193' : ' \u2192';
+              const color = diff > 3 ? 'text-emerald-400' : diff > 0 ? 'text-emerald-400/70' : diff < -3 ? 'text-rose-400' : diff < 0 ? 'text-rose-400/70' : 'text-amber-400';
+              return (
+                <div key={phase} className="flex items-center gap-2 text-sm">
+                  <span className="capitalize w-24 text-muted-foreground">{phase}:</span>
+                  <span className="text-muted-foreground">{values.join('% \u2192 ')}%</span>
+                  <span className={cn("font-bold", color)}>{arrow}</span>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Overview Stats Row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -118,7 +166,16 @@ export default function WeaknessesPage() {
         <Card>
           <CardContent className="p-4 text-center">
             <p className="text-[10px] uppercase text-muted-foreground font-bold mb-1">Time Loss Rate</p>
-            <p className="text-2xl font-bold">{patterns.timeLossRate}%</p>
+            <div className="flex items-center justify-center gap-2">
+              <p className="text-2xl font-bold">{patterns.timeLossRate}%</p>
+              {snapshots.length >= 2 && (
+                <ResponsiveContainer width={50} height={20}>
+                  <LineChart data={snapshots.map(s => ({ week: s.weekNumber, value: s.patterns.timeLossRate || 0 }))}>
+                    <Line type="monotone" dataKey="value" stroke="#f43f5e" strokeWidth={1.5} dot={false} />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground mt-1">of losses from clock</p>
           </CardContent>
         </Card>
@@ -189,13 +246,25 @@ export default function WeaknessesPage() {
               const acc = Math.round(patterns.phaseAccuracies[phase] || 0);
               const isWeakest = phase === patterns.weakestPhase;
               const color = acc >= 75 ? 'bg-emerald-500' : acc >= 60 ? 'bg-amber-500' : 'bg-rose-500';
+              const trendData = snapshots.length >= 2
+                ? snapshots.map(s => ({ week: s.weekNumber, value: Math.round(s.patterns.phaseAccuracies?.[phase] || 0) }))
+                : null;
               return (
                 <div key={phase} className="space-y-1">
                   <div className="flex justify-between text-sm">
                     <span className={cn("capitalize", isWeakest && "text-rose-400 font-semibold")}>
                       {phase} {isWeakest && '(weakest)'}
                     </span>
-                    <span className="font-bold">{acc}%</span>
+                    <div className="flex items-center gap-2">
+                      {trendData && (
+                        <ResponsiveContainer width={60} height={20}>
+                          <LineChart data={trendData}>
+                            <Line type="monotone" dataKey="value" stroke="#22c55e" strokeWidth={1.5} dot={false} />
+                          </LineChart>
+                        </ResponsiveContainer>
+                      )}
+                      <span className="font-bold">{acc}%</span>
+                    </div>
                   </div>
                   <div className="h-2 bg-secondary rounded-full overflow-hidden">
                     <div className={`h-full ${color} rounded-full transition-all`} style={{ width: `${acc}%` }} />

@@ -42,33 +42,27 @@ export function classifyBlunder(
       return 'bad_trade';
     }
 
-    // Check if the move leaves a piece hanging
-    // Play the move and see if any of our pieces are now attacked and undefended
+    // Check if the move NEWLY creates hanging pieces
+    // Compare pieces hanging before vs after the move
+    const userColor = chess.turn(); // user's color (it's their turn before the move)
+    const enemyColor = userColor === 'w' ? 'b' : 'w';
+    const hangingBefore = findHangingPieces(chess, userColor, enemyColor);
+
     const afterMove = new Chess(fen);
     const moveResult = afterMove.move(movePlayed);
     if (moveResult) {
-      // Check if the piece that moved is now attacked
+      // Check if the piece that moved is now attacked and undefended
       const destSquare = moveResult.to;
-      if (isSquareAttacked(afterMove, destSquare, moveResult.color === 'w' ? 'b' : 'w')) {
-        if (!isSquareDefended(afterMove, destSquare, moveResult.color)) {
-          return 'hung_piece';
-        }
+      if (isSquareAttacked(afterMove, destSquare, enemyColor) &&
+          !isSquareDefended(afterMove, destSquare, userColor)) {
+        return 'hung_piece';
       }
 
-      // Check all our pieces for hanging
-      const board = afterMove.board();
-      for (let row = 0; row < 8; row++) {
-        for (let col = 0; col < 8; col++) {
-          const piece = board[row][col];
-          if (piece && piece.color === moveResult.color && piece.type !== 'k') {
-            const square = String.fromCharCode(97 + col) + (8 - row) as any;
-            const enemyColor = piece.color === 'w' ? 'b' : 'w';
-            if (isSquareAttacked(afterMove, square, enemyColor) &&
-                !isSquareDefended(afterMove, square, piece.color)) {
-              return 'hung_piece';
-            }
-          }
-        }
+      // Check if the move exposed any NEW hanging pieces
+      const hangingAfter = findHangingPieces(afterMove, userColor, enemyColor);
+      const newlyHanging = hangingAfter.filter(sq => !hangingBefore.includes(sq));
+      if (newlyHanging.length > 0) {
+        return 'hung_piece';
       }
     }
   } catch {
@@ -109,19 +103,38 @@ function isSquareAttacked(chess: Chess, square: string, byColor: string): boolea
 
 /**
  * Check if a square is defended by the given color.
- * We do this by temporarily removing the piece and seeing if the square is still attacked by friendly pieces.
+ * Uses isAttacked() which works regardless of whose turn it is,
+ * unlike chess.moves() which only returns the side-to-move's moves.
  */
 function isSquareDefended(chess: Chess, square: string, byColor: string): boolean {
-  // A simple heuristic: check if any friendly piece can move to this square
-  // Using chess.js moves to see if the defender can recapture
   try {
-    // Get all moves for the side that just moved
-    const tempChess = new Chess(chess.fen());
-    const moves = tempChess.moves({ verbose: true });
-    return moves.some(m => m.to === square && m.color === byColor);
+    return chess.isAttacked(square as any, byColor as any);
   } catch {
     return false;
   }
+}
+
+/**
+ * Find all hanging pieces (attacked by enemy, not defended by friendly) for a given color.
+ * Returns an array of square names (e.g., ['e4', 'g7']).
+ */
+function findHangingPieces(chess: Chess, friendlyColor: string, enemyColor: string): string[] {
+  const hanging: string[] = [];
+  const board = chess.board();
+
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const piece = board[row][col];
+      if (piece && piece.color === friendlyColor && piece.type !== 'k') {
+        const square = String.fromCharCode(97 + col) + (8 - row);
+        if (isSquareAttacked(chess, square, enemyColor) &&
+            !isSquareDefended(chess, square, friendlyColor)) {
+          hanging.push(square);
+        }
+      }
+    }
+  }
+  return hanging;
 }
 
 /**

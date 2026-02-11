@@ -156,19 +156,32 @@ model Review {
   @@unique([reviewType])
 }
 
-// Key takeaways vault (searchable)
+// Key takeaways vault (searchable) with spaced repetition
 model Takeaway {
-  id          String   @id @default(cuid())
-  content     String
-  source      String   // "rapid", "otb", "puzzle", "analysis"
-  tags        String?  // comma-separated: "opening,tactic,endgame"
-  opening     String?  // e.g., "Jobava London", "Caro-Kann"
-  mistakeType String?  // e.g., "time pressure", "missed tactic"
-  gameId      String?  // Reference to rapid or OTB game
-  gameType    String?  // "rapid" or "otb"
-  date        DateTime
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id             String    @id @default(cuid())
+  content        String
+  source         String    // "rapid", "otb", "puzzle", "analysis"
+  tags           String?   // comma-separated: "opening,tactic,endgame"
+  opening        String?   // e.g., "Jobava London", "Caro-Kann"
+  mistakeType    String?   // e.g., "time pressure", "missed tactic"
+  gameId         String?   // Reference to rapid or OTB game
+  gameType       String?   // "rapid" or "otb"
+  date           DateTime
+  // Spaced repetition fields
+  nextReviewDate DateTime? // When this takeaway should next be shown
+  interval       Int       @default(1)    // Days until next review
+  easeFactor     Float     @default(2.5)  // SM-2 ease factor
+  reviewCount    Int       @default(0)    // Times reviewed
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+// Weekly pattern snapshot for trend tracking
+model WeeklySnapshot {
+  id           String   @id @default(cuid())
+  weekNumber   Int      @unique
+  patternsJson String   // Serialized PlayerPatterns object
+  computedAt   DateTime @default(now())
 }
 
 // Dead streaks (the graveyard)

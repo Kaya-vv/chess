@@ -23,6 +23,7 @@ import {
   TrendingUp,
   TrendingDown,
   Crosshair,
+  BookOpen,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -182,6 +183,16 @@ export default function TodayPage() {
   const [tempClubRank, setTempClubRank] = useState(0);
   const [updatingRating, setUpdatingRating] = useState(false);
 
+  // Takeaway review states
+  const [dueTakeaways, setDueTakeaways] = useState<Array<{
+    id: string;
+    content: string;
+    source: string;
+    opening: string | null;
+    mistakeType: string | null;
+  }>>([]);
+  const [reviewingTakeaway, setReviewingTakeaway] = useState<string | null>(null);
+
   // Quick-add game states
   const [addingRapidGame, setAddingRapidGame] = useState(false);
   const [addingOTBGame, setAddingOTBGame] = useState(false);
@@ -212,8 +223,35 @@ export default function TodayPage() {
     }
   };
 
+  const fetchDueTakeaways = async () => {
+    try {
+      const res = await fetch('/api/takeaways/due');
+      const data = await res.json();
+      if (Array.isArray(data)) setDueTakeaways(data);
+    } catch (error) {
+      console.error('Error fetching due takeaways:', error);
+    }
+  };
+
+  const handleReviewTakeaway = async (id: string, quality: 'easy' | 'hard' | 'forgot') => {
+    setReviewingTakeaway(id);
+    try {
+      await fetch(`/api/takeaways/${id}/review`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quality }),
+      });
+      setDueTakeaways(prev => prev.filter(t => t.id !== id));
+    } catch (error) {
+      console.error('Error reviewing takeaway:', error);
+    } finally {
+      setReviewingTakeaway(null);
+    }
+  };
+
   useEffect(() => {
     fetchData();
+    fetchDueTakeaways();
   }, []);
 
   // Auto-celebration when reaching puzzle target
@@ -882,6 +920,78 @@ export default function TodayPage() {
             <p className="text-muted-foreground">
               No training scheduled for today, or the plan hasn't started yet.
             </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Review Takeaways - spaced repetition */}
+      {dueTakeaways.length > 0 && (
+        <Card className="border-purple-500/30 bg-purple-500/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <BookOpen className="w-5 h-5 text-purple-400" />
+              Review Takeaways
+              <Badge variant="secondary" className="ml-auto text-xs bg-purple-500/10 text-purple-400 border-purple-500/20">
+                {dueTakeaways.length} due
+              </Badge>
+            </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Lessons from your games. Review to reinforce learning.
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {dueTakeaways.map((takeaway) => (
+              <div
+                key={takeaway.id}
+                className="p-3 rounded-lg border border-purple-500/20 bg-background/50 space-y-2"
+              >
+                <p className="text-sm font-medium">"{takeaway.content}"</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Badge variant="outline" className="text-[10px]">
+                    {takeaway.source}
+                  </Badge>
+                  {takeaway.opening && (
+                    <Badge variant="outline" className="text-[10px]">
+                      {takeaway.opening}
+                    </Badge>
+                  )}
+                  {takeaway.mistakeType && (
+                    <Badge variant="outline" className="text-[10px]">
+                      {takeaway.mistakeType}
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 h-8 text-xs"
+                    disabled={reviewingTakeaway === takeaway.id}
+                    onClick={() => handleReviewTakeaway(takeaway.id, 'easy')}
+                  >
+                    Got it
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-amber-400 border-amber-500/30 hover:bg-amber-500/10 h-8 text-xs"
+                    disabled={reviewingTakeaway === takeaway.id}
+                    onClick={() => handleReviewTakeaway(takeaway.id, 'hard')}
+                  >
+                    Need practice
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-rose-400 border-rose-500/30 hover:bg-rose-500/10 h-8 text-xs"
+                    disabled={reviewingTakeaway === takeaway.id}
+                    onClick={() => handleReviewTakeaway(takeaway.id, 'forgot')}
+                  >
+                    Forgot
+                  </Button>
+                </div>
+              </div>
+            ))}
           </CardContent>
         </Card>
       )}

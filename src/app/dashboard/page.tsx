@@ -359,7 +359,7 @@ export default function DashboardPage() {
                     <YAxis domain={getDomain(puzzleRatingData, 'rating', [1500, 1900])} hide />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '12px' }}
-                      formatter={(value: number) => [`${value}`, 'Rating']}
+                      formatter={(value) => [`${value}`, 'Rating']}
                       labelFormatter={(label) => label}
                     />
                     <Line type="monotone" dataKey="rating" stroke="#22c55e" strokeWidth={2} dot={{ r: 3 }} />
@@ -388,7 +388,7 @@ export default function DashboardPage() {
                     <YAxis domain={getDomain(rapidRatingData, 'rating', [1000, 1500])} hide />
                     <Tooltip
                       contentStyle={{ backgroundColor: '#111', border: '1px solid #333', fontSize: '12px' }}
-                      formatter={(value: number) => [`${value}`, 'Rating']}
+                      formatter={(value) => [`${value}`, 'Rating']}
                       labelFormatter={(label) => label}
                     />
                     <Line type="monotone" dataKey="rating" stroke="#3b82f6" strokeWidth={2} dot={{ r: 3 }} />

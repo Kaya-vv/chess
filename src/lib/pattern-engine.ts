@@ -1,5 +1,6 @@
 import type { BlunderType, GamePhase, PatternContext } from './analysis-types';
 import { getOpeningName } from './opening-utils';
+import { getBracket, type RatingBracket } from './rating-brackets';
 
 interface GameRecord {
   id: string;
@@ -53,6 +54,8 @@ export interface PlayerPatterns {
   top3Weaknesses: { weakness: string; evidence: string; advice: string }[];
   totalAnalyzedGames: number;
   totalGames: number;
+  ratingBracketLabel: string;
+  userRating: number;
 }
 
 /**
@@ -207,9 +210,10 @@ export function computePatterns(games: GameRecord[], userRating?: number): Playe
     : 0;
 
   // --- Top 3 Weaknesses ---
+  const bracket = getBracket(userRating ?? 1200);
   const top3Weaknesses = computeTop3Weaknesses(
     phaseAccuracies, blundersByType, blundersByPhase, timeLossRate,
-    openingStats, avgTimeTroubleMove, games
+    openingStats, avgTimeTroubleMove, games, bracket
   );
 
   return {
@@ -226,6 +230,8 @@ export function computePatterns(games: GameRecord[], userRating?: number): Playe
     top3Weaknesses,
     totalAnalyzedGames: analyzedGames.length,
     totalGames: games.length,
+    ratingBracketLabel: bracket.label,
+    userRating: userRating ?? 1200,
   };
 }
 
@@ -268,42 +274,45 @@ function computeTop3Weaknesses(
   timeLossRate: number,
   openingStats: OpeningStat[],
   avgTimeTroubleMove: number | null,
-  games: GameRecord[]
+  games: GameRecord[],
+  bracket: RatingBracket
 ): { weakness: string; evidence: string; advice: string }[] {
   const candidates: { weakness: string; evidence: string; advice: string; score: number }[] = [];
+  const threshold = bracket.weakPhaseThreshold;
+  const blunderThreshold = bracket.blunderTypeThreshold / 100;
 
   // Phase weaknesses
-  if (phaseAccuracies.endgame > 0 && phaseAccuracies.endgame < 65) {
+  if (phaseAccuracies.endgame > 0 && phaseAccuracies.endgame < threshold) {
     candidates.push({
       weakness: 'Endgame technique',
-      evidence: `Average endgame accuracy is ${Math.round(phaseAccuracies.endgame)}% (below 65% threshold). ${blundersByPhase.endgame} blunders occur in endgames.`,
-      advice: 'Practice basic endgames: king+pawn, rook vs rook+pawn. Use Lichess endgame practice.',
-      score: (65 - phaseAccuracies.endgame) + blundersByPhase.endgame * 5,
+      evidence: `Average endgame accuracy is ${Math.round(phaseAccuracies.endgame)}% (below ${threshold}% for ${bracket.label} level). ${blundersByPhase.endgame} blunders occur in endgames.`,
+      advice: getEndgameAdvice(bracket.label),
+      score: (threshold - phaseAccuracies.endgame) + blundersByPhase.endgame * 5,
     });
   }
-  if (phaseAccuracies.middlegame < 65) {
+  if (phaseAccuracies.middlegame < threshold) {
     candidates.push({
       weakness: 'Middlegame calculation',
-      evidence: `Average middlegame accuracy is ${Math.round(phaseAccuracies.middlegame)}%. ${blundersByPhase.middlegame} blunders in middlegame positions.`,
-      advice: 'Solve tactical puzzles daily focusing on combinations. Train pattern recognition.',
-      score: (65 - phaseAccuracies.middlegame) + blundersByPhase.middlegame * 5,
+      evidence: `Average middlegame accuracy is ${Math.round(phaseAccuracies.middlegame)}% (below ${threshold}% for ${bracket.label} level). ${blundersByPhase.middlegame} blunders in middlegame positions.`,
+      advice: getMiddlegameAdvice(bracket.label),
+      score: (threshold - phaseAccuracies.middlegame) + blundersByPhase.middlegame * 5,
     });
   }
-  if (phaseAccuracies.opening < 65) {
+  if (phaseAccuracies.opening < threshold) {
     candidates.push({
       weakness: 'Opening preparation',
-      evidence: `Average opening accuracy is ${Math.round(phaseAccuracies.opening)}%. ${blundersByPhase.opening} blunders in the first 15 moves.`,
-      advice: 'Study your main openings deeper. Memorize the first 10 moves and understand the key plans.',
-      score: (65 - phaseAccuracies.opening) + blundersByPhase.opening * 5,
+      evidence: `Average opening accuracy is ${Math.round(phaseAccuracies.opening)}% (below ${threshold}% for ${bracket.label} level). ${blundersByPhase.opening} blunders in the first 15 moves.`,
+      advice: getOpeningAdvice(bracket.label),
+      score: (threshold - phaseAccuracies.opening) + blundersByPhase.opening * 5,
     });
   }
 
   // Time management weakness
-  if (timeLossRate > 20) {
+  if (timeLossRate > bracket.normalTimeLossRate) {
     candidates.push({
       weakness: 'Time management',
-      evidence: `${timeLossRate}% of your losses are due to time trouble.${avgTimeTroubleMove ? ` Average time trouble starts at move ${avgTimeTroubleMove}.` : ''}`,
-      advice: 'Set a pace rule: spend <2 minutes per move before move 20. Play opening moves faster.',
+      evidence: `${timeLossRate}% of your losses are due to time trouble (above ${bracket.normalTimeLossRate}% threshold for ${bracket.label} level).${avgTimeTroubleMove ? ` Average time trouble starts at move ${avgTimeTroubleMove}.` : ''}`,
+      advice: getTimeAdvice(bracket.label),
       score: timeLossRate,
     });
   }
@@ -312,34 +321,36 @@ function computeTop3Weaknesses(
   const totalBlunders = Object.values(blundersByType).reduce((a, b) => a + b, 0);
   if (totalBlunders > 0) {
     const hungPieces = blundersByType['hung_piece'] || 0;
-    if (hungPieces / totalBlunders > 0.3) {
+    if (hungPieces / totalBlunders > blunderThreshold) {
       candidates.push({
         weakness: 'Piece safety (hanging pieces)',
         evidence: `${hungPieces} of ${totalBlunders} total blunders (${Math.round(hungPieces / totalBlunders * 100)}%) are from leaving pieces undefended.`,
-        advice: 'Before every move, ask: "Is anything undefended?" Check all your pieces, not just the one you moved.',
+        advice: getHungPieceAdvice(bracket.label),
         score: hungPieces * 8,
       });
     }
     const missedTactics = blundersByType['missed_tactic'] || 0;
-    if (missedTactics / totalBlunders > 0.3) {
+    if (missedTactics / totalBlunders > blunderThreshold) {
       candidates.push({
         weakness: 'Tactical awareness',
         evidence: `${missedTactics} of ${totalBlunders} blunders (${Math.round(missedTactics / totalBlunders * 100)}%) are missed winning tactics.`,
-        advice: 'Do 15+ tactical puzzles daily. Focus on checks, captures, and threats (CCT method).',
+        advice: getTacticsAdvice(bracket.label),
         score: missedTactics * 8,
       });
     }
   }
 
   // Bad opening choices
-  const badOpenings = openingStats.filter(o => o.games >= 5 && o.winRate < 30);
+  const badOpenings = openingStats.filter(
+    o => o.games >= bracket.minOpeningGames && o.winRate < bracket.badOpeningWinRate
+  );
   if (badOpenings.length > 0) {
     const worst = badOpenings.sort((a, b) => a.winRate - b.winRate)[0];
     candidates.push({
       weakness: `Poor results in ${worst.name}`,
-      evidence: `Only ${worst.winRate}% win rate in ${worst.name} across ${worst.games} games.`,
+      evidence: `Only ${worst.winRate}% win rate in ${worst.name} across ${worst.games} games (below ${bracket.badOpeningWinRate}% threshold).`,
       advice: `Consider switching openings or studying ${worst.name} theory more deeply.`,
-      score: (30 - worst.winRate) + worst.games,
+      score: (bracket.badOpeningWinRate - worst.winRate) + worst.games,
     });
   }
 
@@ -347,4 +358,66 @@ function computeTop3Weaknesses(
     .sort((a, b) => b.score - a.score)
     .slice(0, 3)
     .map(({ weakness, evidence, advice }) => ({ weakness, evidence, advice }));
+}
+
+// --- Rating-aware advice helpers ---
+
+function getEndgameAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'Learn basic checkmate patterns: king+queen, king+rook. Practice these until they are automatic.';
+    case 'Intermediate': return 'Practice basic endgames: king+pawn, rook vs rook+pawn. Use Lichess endgame practice daily.';
+    case 'Club': return 'Study complex endgames: rook endings, opposite-colored bishops, and pawn structures. Focus on technique over calculation.';
+    case 'Advanced': return 'Refine endgame precision: study theoretical positions, practice converting small advantages, and review GM endgame technique.';
+    default: return 'Practice endgames regularly to build technique.';
+  }
+}
+
+function getMiddlegameAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'Focus on not losing pieces. Before each move, check if your pieces are safe and look for simple one-move threats.';
+    case 'Intermediate': return 'Solve tactical puzzles daily focusing on 2-move combinations. Train pattern recognition with forks, pins, and skewers.';
+    case 'Club': return 'Work on deeper calculation (3-4 move sequences) and strategic planning. Study typical middlegame structures from your openings.';
+    case 'Advanced': return 'Analyze complex positions for prophylactic thinking and long-term planning. Study master games in your typical pawn structures.';
+    default: return 'Improve your middlegame through daily puzzle practice.';
+  }
+}
+
+function getOpeningAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'Focus on opening principles: develop pieces, control the center, castle early. Don\'t memorize moves yet.';
+    case 'Intermediate': return 'Learn the first 8-10 moves of your main openings and understand the key plans behind them.';
+    case 'Club': return 'Study your repertoire deeper: know critical variations, typical plans, and common opponent mistakes to exploit.';
+    case 'Advanced': return 'Expand your preparation: study sidelines, transpositions, and early middlegame plans. Analyze your opponents\' preferences.';
+    default: return 'Study your main openings deeper.';
+  }
+}
+
+function getTimeAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'Don\'t overthink. Make reasonable moves and keep moving. It\'s better to make a decent move quickly than a perfect move too slowly.';
+    case 'Intermediate': return 'Set a pace rule: spend <90 seconds per move before move 20. Play your prepared opening moves quickly.';
+    case 'Club': return 'Budget your clock: allocate time for critical moments. Spend less time on forced moves and save it for complex positions.';
+    case 'Advanced': return 'Identify critical moments early and invest time there. Develop intuition in typical positions to save clock time.';
+    default: return 'Work on managing your clock better during games.';
+  }
+}
+
+function getHungPieceAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'At your rating, eliminating hanging pieces is the single biggest improvement area. Before every move, check: is anything undefended?';
+    case 'Intermediate': return 'Before committing to a move, scan all your pieces. Ask: "After I move, is anything left hanging?" This one habit will save you many games.';
+    case 'Club': return 'Piece safety should be automatic at your level. Use the CCT method (Checks, Captures, Threats) before committing to a move.';
+    case 'Advanced': return 'Review your hung-piece blunders for patterns: are they happening under time pressure or in specific position types? Address the root cause.';
+    default: return 'Check that all your pieces are defended before making a move.';
+  }
+}
+
+function getTacticsAdvice(level: string): string {
+  switch (level) {
+    case 'Beginner': return 'Start with simple 1-move tactics: forks, pins, and skewers. Solve 10+ easy puzzles daily until these patterns become automatic.';
+    case 'Intermediate': return 'Do 15+ tactical puzzles daily. Focus on recognizing patterns: double attacks, discovered attacks, and back-rank threats.';
+    case 'Club': return 'Work on harder tactical puzzles (rated near your level). Focus on calculation depth and spotting defensive resources for your opponent.';
+    case 'Advanced': return 'Train on complex multi-move combinations and study missed tactical opportunities from your own games. Focus on candidate move generation.';
+    default: return 'Do tactical puzzles daily to improve pattern recognition.';
+  }
 }
